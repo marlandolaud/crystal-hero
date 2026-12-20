@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Listings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#5B3FB0;text-decoration:none}a:hover{color:#45308A}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F7F6FA; font-family: Inter, system-ui, sans-serif; color: #1C1A24; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 28px 20px 12px; display: flex; align-items: center; justify-content: space-between">
+    <h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em">Listings</h1>
+    <div style="display: flex; gap: 4px">
+    <a href="Money.dc.html" aria-label="Money and profit" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 22px; color: #4A4658">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>
+    </a>
+    <a href="Settings.dc.html" aria-label="Settings" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 22px; color: #4A4658">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>
+    </a>
+    </div>
+  </div>
+  <div style="padding: 0 20px 12px">
+    <label for="search" style="position: absolute; left: -9999px">Search listings</label>
+    <div style="display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; background: #FFFFFF; border: 1px solid #E3E0EC; border-radius: 14px">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6E6A7C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      <input id="search" placeholder="Search quartz, necklace, amethyst…" style="border: 0; outline: 0; background: transparent; font: inherit; font-size: 15px; flex: 1; color: #1C1A24">
+    </div>
+  </div>
+  <div style="display: flex; gap: 8px; padding: 0 20px 16px">
+    <button style="height: 36px; padding: 0 14px; border-radius: 18px; border: 0; background: #1C1A24; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 600">All</button>
+    <button style="height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid #E3E0EC; background: #FFFFFF; color: #4A4658; font: inherit; font-size: 13px; font-weight: 500">On phone</button>
+    <button style="height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid #E3E0EC; background: #FFFFFF; color: #4A4658; font: inherit; font-size: 13px; font-weight: 500">On share</button>
+  </div>
+  <div style="flex: 1; overflow: hidden; padding: 0 20px; display: flex; flex-direction: column; gap: 10px">
+    <sc-for list="{{items}}" as="item" hint-placeholder-count="5">
+      <a href="Listing.dc.html" style="display: flex; gap: 14px; align-items: center; padding: 12px; background: #FFFFFF; border-radius: 16px; border: 1px solid #ECE9F2; color: #1C1A24">
+        <div style="width: 64px; height: 64px; border-radius: 12px; background: {{item.tint}}; display: flex; align-items: center; justify-content: center; flex: none">
+          <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l9 8-9 18-9-18z" fill="{{item.gem}}" opacity="0.85"></path><path d="M7 11h18M16 3l-4 8 4 18 4-18z" fill="none" stroke="#FFFFFF" stroke-width="1.2" opacity="0.7"></path></svg>
+        </div>
+        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+          <div style="font-size: 16px; font-weight: 600">{{item.title}}</div>
+          <div style="font-size: 13px; color: #6E6A7C">{{item.meta}}</div>
+          <div style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: {{item.statusColor}}">
+            <span style="width: 8px; height: 8px; border-radius: 4px; background: {{item.statusColor}}"></span>{{item.status}}
+          </div>
+        </div>
+      </a>
+    </sc-for>
+  </div>
+  <a href="Listing.dc.html" style="position: absolute; right: 20px; bottom: 28px; height: 56px; padding: 0 22px 0 18px; border-radius: 28px; background: #5B3FB0; color: #FFFFFF; display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; box-shadow: 0 6px 18px rgba(91,63,176,0.35)">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+    New listing
+  </a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const phone = '#B4530A', share = '#1F7A4D', up = '#2F5FB3';
+    return {
+      items: [
+        { title: 'Quartz necklace', meta: 'Dec 20 · 6 photos', status: 'On phone', statusColor: phone, tint: '#F1EEFA', gem: '#B9B2D6' },
+        { title: 'Amethyst cluster', meta: 'Dec 18 · 8 photos', status: 'Uploading 5 of 8', statusColor: up, tint: '#EEE6FA', gem: '#8E5BD1' },
+        { title: 'Rose quartz tower', meta: 'Dec 15 · 5 photos', status: 'On share', statusColor: share, tint: '#FBEAF0', gem: '#E28AA8' },
+        { title: 'Citrine point', meta: 'Dec 11 · 4 photos', status: 'On share', statusColor: share, tint: '#FBF2DF', gem: '#E0A93B' },
+        { title: 'Labradorite palm stone', meta: 'Dec 6 · 7 photos', status: 'On share', statusColor: share, tint: '#E4EEF1', gem: '#4F8A9B' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

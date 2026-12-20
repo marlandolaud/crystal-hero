@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Camera</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#FFFFFF;text-decoration:none}a:hover{color:#E9E4FA}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0F0E13; font-family: Inter, system-ui, sans-serif; color: #FFFFFF; display: flex; flex-direction: column; overflow: hidden">
+  <div style="padding: 20px 12px 12px; display: flex; align-items: center; gap: 8px">
+    <a href="Listing.dc.html" aria-label="Close camera" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+    </a>
+    <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px">
+      <h1 style="margin: 0; font-size: 15px; font-weight: 600">Quartz necklace</h1>
+      <div style="font-size: 12px; color: #B8B4C6">Saving to this listing · 5 photos, 1 video</div>
+    </div>
+    <button aria-label="Flash off" style="width: 44px; height: 44px; border: 0; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"></path><path d="M4 4l16 16"></path></svg>
+    </button>
+  </div>
+  <div style="flex: 1; margin: 0 12px; border-radius: 20px; background: #2A2733; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden">
+    <div style="position: absolute; inset: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr))">
+      <div style="border-right: 1px solid rgba(255,255,255,0.14); border-bottom: 1px solid rgba(255,255,255,0.14)"></div>
+      <div style="border-right: 1px solid rgba(255,255,255,0.14); border-bottom: 1px solid rgba(255,255,255,0.14)"></div>
+      <div style="border-bottom: 1px solid rgba(255,255,255,0.14)"></div>
+      <div style="border-right: 1px solid rgba(255,255,255,0.14); border-bottom: 1px solid rgba(255,255,255,0.14)"></div>
+      <div style="border-right: 1px solid rgba(255,255,255,0.14); border-bottom: 1px solid rgba(255,255,255,0.14)"></div>
+      <div style="border-bottom: 1px solid rgba(255,255,255,0.14)"></div>
+      <div style="border-right: 1px solid rgba(255,255,255,0.14)"></div>
+      <div style="border-right: 1px solid rgba(255,255,255,0.14)"></div>
+      <div></div>
+    </div>
+    <svg width="160" height="200" viewBox="0 0 32 40" aria-hidden="true"><path d="M16 2l2 6" stroke="#C9C6D4" stroke-width="0.6"></path><path d="M16 8l9 9-9 21-9-21z" fill="#CFC8EA" opacity="0.9"></path><path d="M7 17h18M16 8l-4 9 4 21 4-21z" fill="none" stroke="#FFFFFF" stroke-width="0.8" opacity="0.75"></path></svg>
+    <div style="position: absolute; top: 14px; right: 14px; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 15px; background: rgba(15,14,19,0.7); font-size: 12px; font-weight: 700"><span style="width: 8px; height: 8px; border-radius: 4px; background: #F0524F"></span>1080p · 30 fps</div>
+    <div style="position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; background: rgba(15,14,19,0.6); border-radius: 18px; padding: 4px">
+      <button style="height: 32px; padding: 0 12px; border-radius: 16px; border: 0; background: transparent; color: #D9D6E3; font: inherit; font-size: 13px; font-weight: 600">1x</button>
+      <button style="height: 32px; padding: 0 12px; border-radius: 16px; border: 0; background: #FFFFFF; color: #0F0E13; font: inherit; font-size: 13px; font-weight: 700">2x</button>
+    </div>
+  </div>
+  <div style="padding: 16px 0 0; display: flex; justify-content: center; gap: 4px">
+    <button style="height: 36px; padding: 0 16px; border-radius: 18px; border: 0; background: transparent; color: #B8B4C6; font: inherit; font-size: 14px; font-weight: 600">Photo</button>
+    <button aria-pressed="true" style="height: 36px; padding: 0 16px; border-radius: 18px; border: 0; background: #2A2733; color: #FFD25E; font: inherit; font-size: 14px; font-weight: 700">Video</button>
+  </div>
+  <div style="padding: 14px 28px 32px; display: flex; align-items: center; justify-content: space-between">
+    <a href="Editor.dc.html" aria-label="Edit last photo" style="width: 56px; height: 56px; border-radius: 12px; background: #ECE8F6; border: 2px solid #FFFFFF; display: flex; align-items: center; justify-content: center">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l9 8-9 18-9-18z" fill="#B9B2D6"></path></svg>
+    </a>
+    <a href="Listing.dc.html" aria-label="Start recording" style="width: 80px; height: 80px; border-radius: 40px; border: 4px solid #FFFFFF; display: flex; align-items: center; justify-content: center; box-sizing: border-box">
+      <span style="width: 60px; height: 60px; border-radius: 30px; background: #F0524F"></span>
+    </a>
+    <a href="Listing.dc.html" style="height: 48px; padding: 0 18px; border-radius: 24px; background: #5B3FB0; display: flex; align-items: center; font-size: 15px; font-weight: 600">Done</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

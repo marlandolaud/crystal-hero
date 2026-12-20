@@ -1,0 +1,176 @@
+# Crystal listing app spec
+
+Dec 20, 2026
+
+> Source: [Crystal listing app spec](https://claude.ai/code/artifact/f54d204d-17df-40a9-ae8a-091b7608a03b) (Claude Doc, exported 2026-12-20). Mockups: [`docs/mockups/`](mockups/README.md).
+
+## Overview
+
+A small Android app that organizes crystal photos by listing: start a listing, shoot and crop inside the app, then send the whole listing to the home Samba share and clear it off the phone.
+
+Today the flow is shoot in the stock camera, edit in Google’s editor, post, then copy photos to the share by hand. Photos pile up on the phone, and finding an old listing to repost means scrolling the camera roll.
+
+**Goals**
+
+- Every photo belongs to a named listing with a description and date
+- Basic editing (crop, rotate) without leaving the app
+- She decides when a listing goes to the share; nothing moves on its own
+- Phone storage stays clear once a listing is safely on the share
+- Any past listing can be found by name or date and reposted in seconds
+
+**Non-goals for v1:** posting directly to Facebook Marketplace or Depop, background removal, iPhone support.
+
+## User flow
+
+1. Open the app to the Listings screen and tap **New listing**.
+2. Type a title (“Quartz necklace”) and an optional description and price, and pick the bulk purchase it came from.
+3. Tap **Take photos**. The in-app camera saves each photo or video straight into that listing, with a Photo / Video toggle.
+4. After each shot, the photo opens in the editor for crop and rotate, or she taps **Keep** to skip editing.
+5. Back on the listing, she reorders photos, deletes bad ones, or adds more.
+6. She taps **Copy for posting** to copy the description, and **Share** to send the photos to Depop or Marketplace through Android’s share sheet.
+7. When she’s ready, she taps **Send to share**. The listing uploads to the Samba share as one folder.
+8. Once every file is verified on the share, the listing is marked “On share”. She chooses when the phone copy goes: right after the upload (the Remove from phone after upload setting), or later by tapping Remove from phone on the listing, for example once it has been posted. Thumbnails stay either way.
+9. To repost later, she searches “quartz”, opens the listing, and the app pulls the photos back down on demand.
+
+## Screens
+
+Six screens. Mock-ups of each are in the companion design.
+
+| Screen | What it does | Key controls |
+| --- | --- | --- |
+| Listings | All listings, newest first, with cover thumbnail, title, date, photo count and status (On phone / Uploading / On share) | Search bar, status filter, New listing button |
+| New / edit listing | Title, description, price, From bulk purchase dropdown with piece cost; photo and video grid (tags left off for now) | Take photos, reorder, delete photo, Copy for posting, Share, Send to share, Remove from phone |
+| Camera | Full-screen CameraX preview; every shot saves into the current listing | Shutter, flash, flip, Photo / Video toggle, thumbnail of last shot, Done |
+| Editor | One photo at a time | Crop handles, rotate 90°, aspect presets (free, 1:1, 4:5, 3:4), Reset, Save |
+| Settings | Samba connection and storage rules | Server, share, folder, username, password, Test connection, Remove from phone after upload toggle, Upload only on home Wi-Fi toggle |
+| Money | Profit year to date, sales by platform, bulk purchases, year-end report | Add purchase, year picker, Year-end report |
+
+## Data and storage model
+
+Each listing is a folder; the folder is the source of truth, and a local Room database is only an index for fast search.
+
+**Folder layout on the share**
+
+```
+/Crystals/
+  2026/
+    2026-12-20_quartz-necklace_a1b2/
+      listing.json
+      01.jpg
+      02.jpg
+      03.jpg
+```
+
+Folder name = date, slugged title, and a short id so two listings with the same title never collide.
+
+**listing.json**
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| id | string | Short unique id |
+| title | string | Required |
+| description | string | Text she pastes into the sale site |
+| price | number | Optional |
+| tags | string[] | e.g. quartz, necklace |
+| createdAt | ISO date | Set on creation |
+| photos | string[] | File names in display order |
+| status | enum | draft, uploaded |
+| uploadedAt | ISO date | Set after verified upload |
+
+Because the JSON travels with the photos, the share is readable from a laptop too, and the app can rebuild its index from the share if the phone is replaced.
+
+**On the phone:** drafts live in app-private storage (not the camera roll), so photos never clutter Google Photos. After upload, only small thumbnails stay cached.
+
+## Samba upload
+
+Upload runs only when she taps Send to share, and the phone copy is deleted only after every file is verified on the share.
+
+1. Check the phone is on the home network; if the server is unreachable, queue the listing as “Waiting for home Wi-Fi”. With Upload only on home Wi-Fi turned on, it also waits until the phone is on Wi-Fi, never mobile data.
+2. Create the listing folder on the share.
+3. Upload each photo to a `.part` file, then rename it to its final name.
+4. Compare the remote file size with the local one for every photo.
+5. Write `listing.json` last, so a folder without it is known to be incomplete.
+6. Mark the listing uploaded in the local index. If Remove from phone after upload is on, delete the full-size local files now; otherwise they stay until she taps Remove from phone on the listing.
+
+The upload runs as a WorkManager job with a network constraint, so it survives the app closing and retries on failure. Credentials are stored with EncryptedSharedPreferences. Library: jcifs-ng (SMB2/3). SMB encryption is not required.
+
+## Video
+
+The in-app camera records video into the same listing, at the highest quality the phone supports, and the app never re-compresses it.
+
+A third-party camera app’s videos were rejected by a sale platform as not high enough quality. The likely causes are a low recording resolution, a low bitrate, or the app compressing the file. This app avoids all three:
+
+- **Resolution:** CameraX VideoCapture with a QualitySelector ordered UHD (4K) → FHD (1080p) → HD, falling back only if the phone can’t do the higher one. Default 1080p; 4K as a setting.
+- **Frame rate:** 30 fps.
+- **Format:** MP4, H.264 video, AAC audio, the most widely accepted combination.
+- **Bitrate:** the camera’s default for that quality, with no in-app re-encoding.
+- **Upload:** the original file goes to the share and to the share sheet unchanged.
+
+The camera screen shows the active quality (e.g. “1080p · 30”) so she can see it before recording. A listing’s grid shows videos with a play badge and duration; the editor offers trim only (start and end), done without re-encoding where the device allows.
+
+The rejected videos were recorded in Fossify Camera and uploaded to Depop. Fossify has its own video quality setting, which may have been set low. Depop doesn’t publish an exact minimum, so in milestone 1 record a 1080p clip in this app and upload it to Depop before building further. As a quick check today, recording in the phone’s stock camera app at 1080p and uploading that to Depop shows whether resolution was the cause.
+
+## Costs, sales and profit
+
+The app records what each bulk purchase cost and what each listing sold for, so it can show profit per item, per month and per year, and produce a year-end report for taxes. It ships as milestone 5, after repost.
+
+**Bulk purchases (lots).** She logs each purchase once: date, supplier (Alibaba, eBay or other), item cost, shipping, import duties or customs fees, sales tax, how many pieces (lots run anywhere from about 5 to 30), notes, and a screenshot or photo of the order receipt. The purchase total is the sum of those costs. The app splits the total evenly into a cost per piece, which she can override for pieces worth more or less.
+
+**Linking a listing to its cost.** The listing screen has a “From bulk purchase” dropdown listing her purchases newest first, each with supplier, date and pieces left. Picking one links the listing to that purchase and fills in its piece cost (shown read-only beside the price). The dropdown also offers “Not from a bulk purchase” for one-off buys, where she types the cost, and “New bulk purchase” to log one without leaving the listing. The link works both ways: each purchase on the Money screen lists the listings made from it, and its pieces-left count drops as they’re linked.
+
+**Recording a sale.** Mark as sold asks for: date sold, platform, sale price, shipping charged to the buyer, platform fees, and shipping she paid. The app computes net payout and profit.
+
+| Figure | How it’s computed |
+| --- | --- |
+| Piece cost | Purchase total ÷ pieces (or her override) |
+| Net payout | Sale price + shipping charged − platform fees − shipping paid |
+| Profit | Net payout − piece cost |
+| Unsold inventory value | Sum of piece costs for items not yet sold |
+
+**Profit screen.** Totals for the year to date: gross sales, fees, cost of items sold, profit, plus a breakdown by platform and by month, and the value of unsold stock.
+
+**Year-end report.** One tap exports, for a chosen year, a CSV of every sale and every purchase plus a PDF summary with totals by platform and receipt photos attached. Both are also saved to the share under `/Crystals/Reports/<year>/`. Gross sales are shown per platform because a platform’s Form 1099-K reports gross payments, before fees, shipping or refunds ([IRS Taxpayer Advocate](https://www.taxpayeradvocate.irs.gov/?p=35309)).
+
+**Storage.** Each purchase is a folder under `/Crystals/Purchases/` holding `purchase.json` and the receipt photo. A sale is stored in that listing’s `listing.json` (`sale` object), so every record travels with its photos.
+
+Note: this is record keeping, not tax advice. How the sales are reported is a question for a tax preparer; the report is meant to hand them clean numbers.
+
+## Tech stack and architecture
+
+Native Android in Kotlin, single activity, Jetpack Compose UI, MVVM with a repository layer.
+
+| Concern | Choice |
+| --- | --- |
+| UI | Jetpack Compose, Material 3, Navigation Compose |
+| Camera | CameraX (Preview + ImageCapture + VideoCapture) |
+| Crop / rotate | Android-Image-Cropper (CanHub) or a small Compose cropper |
+| Local index | Room, with full-text search on title, description, tags |
+| Images | Coil for thumbnails |
+| Samba | jcifs-ng |
+| Background work | WorkManager |
+| Secrets | EncryptedSharedPreferences |
+| DI | Hilt (optional for v1) |
+| Min SDK | 26 (Android 8) |
+
+**Modules (packages):** `ui` (one package per screen), `listing` (repository, Room DAO, folder writer), `sync` (SMB client, upload worker), `camera`, `editor`, `settings`.
+
+## Scope and milestones
+
+v1 is roughly two weekends of work.
+
+| Milestone | Includes |
+| --- | --- |
+| 1. Listings + camera | Listings screen, new listing form, CameraX saving into listing folders, Room index |
+| 2. Editor | Crop, rotate, aspect presets, save over original |
+| 3. Send to share | Settings screen, jcifs-ng upload worker, verify, Remove from phone (automatic or manual), home Wi-Fi option |
+| 4. Repost | Search, pull photos back from the share, Copy for posting, Android share sheet |
+| 5. Money | Bulk purchases, linking listings to purchases, Mark as sold, Money screen totals, year-end report |
+
+**Later ideas:** brightness and white-balance sliders, background removal, an “Archive” state for sold items, a sold price field.
+
+## Open questions
+
+- [ ] Edits: confirmed, crop and rotate are enough for v1
+- [ ] Removing from the phone: decided, she chooses (automatically after upload, or later from the listing)
+- [ ] Which sale fields does she want: price, size, crystal type, sold/unsold?
+- [ ] SMB encryption: decided, not needed. Share path still to confirm

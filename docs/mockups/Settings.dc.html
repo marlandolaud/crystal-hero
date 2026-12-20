@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#5B3FB0;text-decoration:none}a:hover{color:#45308A}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F7F6FA; font-family: Inter, system-ui, sans-serif; color: #1C1A24; display: flex; flex-direction: column; overflow: hidden">
+  <div style="padding: 20px 12px 8px; display: flex; align-items: center; gap: 4px">
+    <a href="Main.dc.html" aria-label="Back to listings" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #1C1A24">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+    </a>
+    <h1 style="margin: 0; font-size: 18px; font-weight: 600">Settings</h1>
+  </div>
+  <div style="flex: 1; padding: 8px 20px 28px; display: flex; flex-direction: column; gap: 22px">
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #6E6A7C; text-transform: uppercase; letter-spacing: 0.06em">Samba share</h2>
+      <div style="background: #FFFFFF; border: 1px solid #ECE9F2; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <label for="server" style="font-size: 12px; font-weight: 600; color: #6E6A7C">Server</label>
+          <input id="server" value="[SERVER IP OR NAME]" style="height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #E3E0EC; font: inherit; font-size: 15px; color: #1C1A24">
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <label for="share" style="font-size: 12px; font-weight: 600; color: #6E6A7C">Share</label>
+            <input id="share" value="[SHARE]" style="height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #E3E0EC; font: inherit; font-size: 15px; color: #1C1A24; min-width: 0">
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <label for="folder" style="font-size: 12px; font-weight: 600; color: #6E6A7C">Folder</label>
+            <input id="folder" value="Crystals" style="height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #E3E0EC; font: inherit; font-size: 15px; color: #1C1A24; min-width: 0">
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <label for="user" style="font-size: 12px; font-weight: 600; color: #6E6A7C">Username</label>
+          <input id="user" value="" style="height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #E3E0EC; font: inherit; font-size: 15px; color: #1C1A24">
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <label for="pass" style="font-size: 12px; font-weight: 600; color: #6E6A7C">Password</label>
+          <input id="pass" type="password" value="" style="height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #E3E0EC; font: inherit; font-size: 15px; color: #1C1A24">
+        </div>
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+          <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #1F7A4D"><span style="width: 8px; height: 8px; border-radius: 4px; background: #1F7A4D"></span>Connected</span>
+          <button style="height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid #E3E0EC; background: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600; color: #5B3FB0">Test connection</button>
+        </div>
+      </div>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #6E6A7C; text-transform: uppercase; letter-spacing: 0.06em">Phone storage</h2>
+      <div style="background: #FFFFFF; border: 1px solid #ECE9F2; border-radius: 16px; padding: 4px 16px">
+        <div style="display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #F0EDF5">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 3px">
+            <div style="font-size: 15px; font-weight: 600">Remove from phone after upload</div>
+            <div style="font-size: 13px; color: #6E6A7C; line-height: 1.4">Only after every photo is verified on the share</div>
+          </div>
+          <span role="switch" aria-checked="true" aria-label="Remove from phone after upload" style="width: 48px; height: 28px; border-radius: 14px; background: #5B3FB0; position: relative; flex: none"><span style="position: absolute; right: 3px; top: 3px; width: 22px; height: 22px; border-radius: 11px; background: #FFFFFF"></span></span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px; padding: 12px 0">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 3px">
+            <div style="font-size: 15px; font-weight: 600">Upload only on home Wi-Fi</div>
+            <div style="font-size: 13px; color: #6E6A7C; line-height: 1.4">Queues the listing until the server is reachable</div>
+          </div>
+          <span role="switch" aria-checked="true" aria-label="Upload only on home Wi-Fi" style="width: 48px; height: 28px; border-radius: 14px; background: #5B3FB0; position: relative; flex: none"><span style="position: absolute; right: 3px; top: 3px; width: 22px; height: 22px; border-radius: 11px; background: #FFFFFF"></span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

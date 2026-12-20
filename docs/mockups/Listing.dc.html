@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Listing</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#5B3FB0;text-decoration:none}a:hover{color:#45308A}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F7F6FA; font-family: Inter, system-ui, sans-serif; color: #1C1A24; display: flex; flex-direction: column; overflow: hidden">
+  <div style="padding: 20px 12px 8px; display: flex; align-items: center; gap: 4px">
+    <a href="Main.dc.html" aria-label="Back to listings" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #1C1A24">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+    </a>
+    <h1 style="margin: 0; font-size: 18px; font-weight: 600; flex: 1">Listing</h1>
+    <span style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #B4530A; padding-right: 12px"><span style="width: 8px; height: 8px; border-radius: 4px; background: #B4530A"></span>On phone</span>
+  </div>
+  <div style="flex: 1; overflow: hidden; padding: 4px 20px 0; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="title" style="font-size: 12px; font-weight: 600; color: #6E6A7C">Title</label>
+      <input id="title" value="Quartz necklace" style="height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid #E3E0EC; background: #FFFFFF; font: inherit; font-size: 16px; font-weight: 600; color: #1C1A24">
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="desc" style="font-size: 12px; font-weight: 600; color: #6E6A7C">Description</label>
+      <textarea id="desc" style="height: 60px; padding: 8px 14px; border-radius: 12px; border: 1px solid #E3E0EC; background: #FFFFFF; font: inherit; font-size: 14px; line-height: 1.45; color: #1C1A24; resize: none">Clear quartz point on an 18-inch silver chain. [LENGTH, CONDITION, PRICE NOTES]</textarea>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="lot" style="font-size: 12px; font-weight: 600; color: #6E6A7C">From bulk purchase</label>
+      <div style="position: relative">
+        <select id="lot" style="width: 100%; height: 48px; padding: 0 40px 0 14px; border-radius: 12px; border: 1.5px solid #B7AEDB; background: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600; color: #1C1A24; appearance: none; -webkit-appearance: none">
+          <option>Quartz points, 30 pcs · Alibaba · Nov 28 (22 left)</option>
+          <option>Amethyst clusters, 5 pcs · eBay · Oct 14 (3 left)</option>
+          <option>Not from a bulk purchase (enter cost)</option>
+          <option>+ New bulk purchase…</option>
+        </select>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B3FB0" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" style="position: absolute; right: 14px; top: 16px; pointer-events: none"><path d="M6 9l6 6 6-6"></path></svg>
+      </div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="price" style="font-size: 12px; font-weight: 600; color: #6E6A7C">Price</label>
+        <input id="price" value="[YOUR PRICE]" style="height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid #E3E0EC; background: #FFFFFF; font: inherit; font-size: 15px; color: #1C1A24; min-width: 0">
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="font-size: 12px; font-weight: 600; color: #6E6A7C">Cost (from purchase)</div>
+        <div style="height: 44px; padding: 0 14px; border-radius: 12px; background: #EFEDF4; display: flex; align-items: center; font-size: 15px; font-weight: 600; color: #4A4658">$8.00</div>
+      </div>
+    </div>
+    <div style="display: flex; align-items: center; justify-content: space-between; padding-top: 4px">
+      <div style="font-size: 15px; font-weight: 600">Photos and video · 6</div>
+      <div style="font-size: 12px; color: #6E6A7C">Hold and drag to reorder</div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+      <sc-for list="{{photos}}" as="p" hint-placeholder-count="6">
+        <div style="aspect-ratio: 1 / 1; border-radius: 12px; background: {{p.tint}}; display: flex; align-items: center; justify-content: center; position: relative">
+          <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l9 8-9 18-9-18z" fill="#B9B2D6"></path><path d="M7 11h18M16 3l-4 8 4 18 4-18z" fill="none" stroke="#FFFFFF" stroke-width="1.2" opacity="0.8"></path></svg>
+          <span style="position: absolute; left: 6px; top: 6px; font-size: 11px; font-weight: 700; color: #FFFFFF; background: rgba(28,26,36,0.7); border-radius: 6px; padding: 2px 6px">{{p.n}}</span>
+          <sc-if value="{{p.video}}" hint-placeholder-val="{{ false }}">
+            <span style="position: absolute; right: 6px; bottom: 6px; display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #FFFFFF; background: rgba(28,26,36,0.75); border-radius: 6px; padding: 3px 6px"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z" fill="#FFFFFF"></path></svg>0:24</span>
+          </sc-if>
+        </div>
+      </sc-for>
+    </div>
+    <a href="Camera.dc.html" style="height: 48px; border-radius: 14px; border: 1.5px dashed #B7AEDB; color: #5B3FB0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 600">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>
+      Take photos or video
+    </a>
+  </div>
+  <div style="padding: 14px 20px 28px; display: flex; flex-direction: column; gap: 10px; background: #FFFFFF; border-top: 1px solid #ECE9F2">
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <button style="height: 46px; border-radius: 12px; border: 1px solid #E3E0EC; background: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600; color: #1C1A24">Copy for posting</button>
+      <button style="height: 46px; border-radius: 12px; border: 1px solid #E3E0EC; background: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600; color: #1C1A24">Share photos</button>
+    </div>
+    <button style="height: 52px; border-radius: 14px; border: 0; background: #5B3FB0; color: #FFFFFF; font: inherit; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"></path></svg>
+      Send to share
+    </button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const t = ['#F1EEFA', '#ECE8F6', '#F3F0FB', '#EEEAF8', '#F1EEFA', '#E9E5F4'];
+    return { photos: t.map((tint, i) => ({ tint, n: String(i + 1), video: i === 5 })) };
+  }
+}
+</script>
+</body>
+</html>
