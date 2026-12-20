@@ -1,0 +1,8 @@
+# Opening the app shows the empty Listings screen with a New listing button.
+appId: com.crystallistings.app
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Listings"
+- assertVisible: "No listings yet"
+- assertVisible: "New listing"
