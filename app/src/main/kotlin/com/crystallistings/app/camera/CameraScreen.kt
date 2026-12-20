@@ -41,7 +41,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import coil.compose.AsyncImage
+import com.crystallistings.domain.VideoQuality
+import com.crystallistings.domain.formatDuration
+import com.crystallistings.domain.isVideo
 import java.io.File
 
 /** What the camera screen shows: the listing it saves into and how the next shot will be taken. */
@@ -57,6 +62,16 @@ data class CameraState(
     /** A shot is being saved; the shutter waits for it. */
     val shooting: Boolean = false,
     val error: String? = null,
+    val mode: CameraMode = CameraMode.Photo,
+    /** The quality video will be recorded at; null until known, or if the camera can record none. */
+    val quality: VideoQuality? = null,
+    /** The camera can't record video at any quality the app accepts. */
+    val noVideo: Boolean = false,
+    val recording: Boolean = false,
+    /** How long the current recording has run. */
+    val elapsed: Long = 0,
+    /** The microphone isn't allowed, so video is recorded without sound. */
+    val silent: Boolean = false,
 )
 
 /** The full-screen camera, laid out as in docs/mockups/Camera. [preview] is the live camera picture. */
@@ -68,7 +83,10 @@ fun CameraScreen(
     onFlip: () -> Unit,
     onDone: () -> Unit,
     preview: @Composable (Modifier) -> Unit,
+    onMode: (CameraMode) -> Unit = {},
+    onQuality: () -> Unit = {},
 ) {
+    val video = state.mode == CameraMode.Video
     Column(Modifier.fillMaxSize().background(Night).systemBarsPadding()) {
         Row(Modifier.padding(start = 4.dp, top = 8.dp, end = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onDone) {
@@ -79,12 +97,15 @@ fun CameraScreen(
                 Text("Saving to this listing · ${state.count}", color = Muted, fontSize = 12.sp)
             }
             if (state.canFlip) {
-                IconButton(onClick = onFlip) {
-                    Icon(Icons.Filled.Refresh, contentDescription = "Switch camera", tint = Color.White)
+                IconButton(onClick = onFlip, enabled = !state.recording) {
+                    Icon(Icons.Filled.Refresh, contentDescription = "Switch camera", tint = if (state.recording) Muted else Color.White)
                 }
             }
-            IconButton(onClick = onFlash) {
-                Icon(flashIcon(state.flash), contentDescription = state.flash.label, tint = Color.White)
+            // The flash fires for photos; it has nothing to do while recording video.
+            if (!video) {
+                IconButton(onClick = onFlash) {
+                    Icon(flashIcon(state.flash), contentDescription = state.flash.label, tint = Color.White)
+                }
             }
         }
         Box(
@@ -96,9 +117,12 @@ fun CameraScreen(
                 .background(Slate),
         ) {
             preview(Modifier.fillMaxSize())
+            if (video) VideoBadge(state, onQuality, Modifier.align(Alignment.TopEnd).padding(14.dp))
         }
-        Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(20.dp), contentAlignment = Alignment.Center) {
-            state.error?.let { Text(it, color = Warning, fontSize = 13.sp) }
+        ModeToggle(state.mode, enabled = !state.recording && !state.shooting, onMode)
+        Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(20.dp), contentAlignment = Alignment.Center) {
+            val message = state.error ?: "No sound: the microphone isn't allowed".takeIf { video && state.silent }
+            message?.let { Text(it, color = Warning, fontSize = 13.sp) }
         }
         Row(
             Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 8.dp, bottom = 28.dp),
@@ -106,7 +130,11 @@ fun CameraScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             LastShot(state.lastShot)
-            Shutter(enabled = !state.shooting, onClick = onShutter)
+            if (video) {
+                RecordButton(state, onShutter)
+            } else {
+                Shutter(enabled = !state.shooting, onClick = onShutter)
+            }
             Button(
                 onClick = onDone,
                 colors = ButtonDefaults.buttonColors(containerColor = Amethyst, contentColor = Color.White),
@@ -125,7 +153,7 @@ private fun LastShot(file: File?) {
     } else {
         AsyncImage(
             model = file,
-            contentDescription = "Last photo",
+            contentDescription = if (isVideo(file.name)) "Last video" else "Last photo",
             contentScale = ContentScale.Crop,
             modifier = Modifier.size(56.dp).clip(shape).background(Lilac, shape).border(2.dp, Color.White, shape),
         )
@@ -149,6 +177,83 @@ private fun Shutter(enabled: Boolean, onClick: () -> Unit) {
     }
 }
 
+/** In video mode, over the preview: the quality it will record at (tap to change), or the time recorded. */
+@Composable
+private fun VideoBadge(state: CameraState, onQuality: () -> Unit, modifier: Modifier) {
+    val shape = RoundedCornerShape(15.dp)
+    val text = when {
+        state.recording -> formatDuration(state.elapsed)
+        state.quality != null -> state.quality.label
+        state.noVideo -> "This camera can't record video"
+        else -> return
+    }
+    val tappable = !state.recording && state.quality != null
+    Row(
+        modifier
+            .clip(shape)
+            .background(Night.copy(alpha = 0.7f), shape)
+            .then(if (tappable) Modifier.clickable(onClickLabel = "Change video quality", onClick = onQuality) else Modifier)
+            .height(30.dp)
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (!state.noVideo || state.recording) Box(Modifier.size(8.dp).background(Record, CircleShape))
+        Text(text, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** Photo / Video, as in docs/mockups/Camera. */
+@Composable
+private fun ModeToggle(mode: CameraMode, enabled: Boolean, onMode: (CameraMode) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
+        CameraMode.entries.forEach { option ->
+            val selected = option == mode
+            Box(
+                Modifier
+                    .height(36.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(if (selected) Slate else Color.Transparent)
+                    .selectable(selected = selected, enabled = enabled, role = Role.Tab) { if (!selected) onMode(option) }
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    option.name,
+                    color = if (selected) Warning else Muted,
+                    fontSize = 14.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                )
+            }
+        }
+    }
+}
+
+/** The shutter in video mode: a red dot to start recording, a red square to stop. */
+@Composable
+private fun RecordButton(state: CameraState, onClick: () -> Unit) {
+    val enabled = !state.shooting && (state.recording || state.quality != null)
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier
+            .size(80.dp)
+            .border(4.dp, Color.White, CircleShape)
+            .semantics {
+                contentDescription = if (state.recording) "Stop recording" else "Start recording"
+                role = Role.Button
+            },
+    ) {
+        val color = if (enabled) Record else Muted
+        if (state.recording) {
+            Box(Modifier.size(30.dp).background(color, RoundedCornerShape(6.dp)))
+        } else {
+            Box(Modifier.size(60.dp).background(color, CircleShape))
+        }
+    }
+}
+
+private val Record = Color(0xFFF0524F)
 private val Night = Color(0xFF0F0E13)
 private val Slate = Color(0xFF2A2733)
 private val Muted = Color(0xFFB8B4C6)

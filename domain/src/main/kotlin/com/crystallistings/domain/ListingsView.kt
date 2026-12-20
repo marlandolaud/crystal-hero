@@ -29,7 +29,7 @@ fun listingsView(listings: List<ListingSummary>): ListingsView =
 
 /** How many photos and videos [names] holds, as the camera says it: "5 photos, 1 video", "1 photo". */
 fun mediaCount(names: List<String>): String {
-    val videos = names.count { it.endsWith(".mp4", ignoreCase = true) }
+    val videos = names.count(::isVideo)
     val photos = names.size - videos
     val photoText = "$photos ${if (photos == 1) "photo" else "photos"}"
     return if (videos == 0) photoText else "$photoText, $videos ${if (videos == 1) "video" else "videos"}"

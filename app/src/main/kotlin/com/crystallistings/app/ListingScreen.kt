@@ -46,7 +46,16 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.media.MediaMetadataRetriever
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import com.crystallistings.domain.FormErrors
+import com.crystallistings.domain.formatDuration
+import com.crystallistings.domain.isVideo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.crystallistings.domain.ListingForm
 import coil.compose.AsyncImage
 import java.io.File
@@ -162,29 +171,73 @@ private fun PhotoGrid(photos: List<File>) {
                         Spacer(Modifier.weight(1f))
                     } else {
                         val number = row * GRID_COLUMNS + column + 1
-                        Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(PhotoTint)) {
-                            AsyncImage(
-                                model = file,
-                                contentDescription = "Photo $number",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                            Text(
-                                "$number",
-                                modifier = Modifier
-                                    .padding(6.dp)
-                                    .background(Badge, RoundedCornerShape(6.dp))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                                    .clearAndSetSemantics {},
-                                color = Color.White,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
+                        GridTile(file, number, Modifier.weight(1f))
                     }
                 }
             }
         }
+    }
+}
+
+/** One photo or video in the grid, numbered; a video also shows a play badge with its length. */
+@Composable
+private fun GridTile(file: File, number: Int, modifier: Modifier) {
+    val video = isVideo(file.name)
+    var duration by remember(file) { mutableStateOf<Long?>(null) }
+    LaunchedEffect(file) {
+        if (video) duration = withContext(Dispatchers.IO) { videoDuration(file) }
+    }
+    val length = duration?.let(::formatDuration)
+    val description = when {
+        !video -> "Photo $number"
+        length == null -> "Video $number"
+        else -> "Video $number, $length"
+    }
+    Box(modifier.aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(PhotoTint)) {
+        AsyncImage(
+            model = file,
+            contentDescription = description,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Text(
+            "$number",
+            modifier = Modifier
+                .padding(6.dp)
+                .background(Badge, RoundedCornerShape(6.dp))
+                .padding(horizontal = 6.dp, vertical = 2.dp)
+                .clearAndSetSemantics {},
+            color = Color.White,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        if (video) {
+            Row(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(6.dp)
+                    .background(Badge, RoundedCornerShape(6.dp))
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
+                if (length != null) Text(length, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+/** How long the video [file] runs, in milliseconds; null if it can't be read. */
+private fun videoDuration(file: File): Long? {
+    val retriever = MediaMetadataRetriever()
+    return try {
+        retriever.setDataSource(file.path)
+        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+    } catch (@Suppress("TooGenericExceptionCaught") e: RuntimeException) {
+        null
+    } finally {
+        retriever.release()
     }
 }
 

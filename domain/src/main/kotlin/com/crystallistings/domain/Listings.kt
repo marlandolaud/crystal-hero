@@ -9,6 +9,9 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
+/** What the camera takes: a photo (JPEG) or a video (MP4). */
+enum class Shot(val extension: String) { Photo("jpg"), Video("mp4") }
+
 sealed interface SaveResult {
     data class Saved(val listing: Listing) : SaveResult
     data class Invalid(val errors: FormErrors) : SaveResult
@@ -75,25 +78,30 @@ class Listings(
     }
 
     /**
-     * A new, empty file in listing [id]'s folder for the camera to write one shot into; pass it to
-     * [addPhoto] once written. Hidden (leading dot), so it is never taken for one of the listing's photos.
+     * A new, empty file in listing [id]'s folder for the camera to write one [shot] into; pass it to
+     * [addPhoto] or [addVideo] once written. Hidden (leading dot), so it is never taken for one of the
+     * listing's files.
      */
-    fun newCapture(id: String): File {
-        return File.createTempFile(".capture-", ".jpg", existingFolder(id))
-    }
+    fun newCapture(id: String, shot: Shot = Shot.Photo): File =
+        File.createTempFile(".capture-", ".${shot.extension}", existingFolder(id))
 
     /** Files the shot the camera wrote into [captured] as listing [id]'s next numbered photo (01.jpg, 02.jpg, …). */
-    fun addPhoto(id: String, captured: File): Listing {
+    fun addPhoto(id: String, captured: File): Listing = add(id, captured, Shot.Photo)
+
+    /** Files the video the camera wrote into [captured], unchanged, as listing [id]'s next numbered file (03.mp4). */
+    fun addVideo(id: String, captured: File): Listing = add(id, captured, Shot.Video)
+
+    private fun add(id: String, captured: File, shot: Shot): Listing {
         val folder = existingFolder(id)
         val current = readListing(folder)
-        val photo = File(folder, "%02d.jpg".format(nextNumber(folder, current.photos)))
-        Files.move(captured.toPath(), photo.toPath())
-        val listing = current.copy(photos = current.photos + photo.name)
+        val file = File(folder, "%02d.%s".format(nextNumber(folder, current.photos), shot.extension))
+        Files.move(captured.toPath(), file.toPath())
+        val listing = current.copy(photos = current.photos + file.name)
         try {
             save(listing, folder)
         } catch (e: Exception) {
-            // Not in listing.json, so not one of its photos: hand the shot back rather than leave it numbered.
-            Files.move(photo.toPath(), captured.toPath())
+            // Not in listing.json, so not one of its files: hand the shot back rather than leave it numbered.
+            Files.move(file.toPath(), captured.toPath())
             throw e
         }
         return listing

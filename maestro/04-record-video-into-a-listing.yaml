@@ -1,0 +1,57 @@
+# Recording video into a listing: the camera's Video mode asks for the microphone, records silently if it
+# is refused, shows the quality before recording, and the listing shows the video with its length.
+appId: com.crystallistings.app
+---
+- launchApp:
+    clearState: true
+    permissions:
+      camera: allow
+      microphone: unset
+# Slow emulators sometimes show a system "isn't responding" dialog for another app
+# (often the launcher) over ours. Close it if it's there; it isn't part of this app.
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Close app"
+- tapOn: "New listing"
+- tapOn: "Title"
+- inputText: "Quartz necklace"
+- hideKeyboard
+- tapOn: "Take photos"
+- assertVisible: "Saving to this listing · 0 photos"
+- tapOn: "Video"
+# The microphone is asked for; refused, video still records, without sound.
+- tapOn: "Don.t allow"
+- assertVisible: "No sound: the microphone isn't allowed"
+- extendedWaitUntil:
+    visible: ".*p · 30 fps"
+    timeout: 15000
+- tapOn: "Start recording"
+- extendedWaitUntil:
+    visible: "Stop recording"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "0:(0[2-9]|[1-5][0-9])|[1-9][0-9]*:[0-9]{2}"
+    timeout: 15000
+- tapOn: "Stop recording"
+# The emulator's encoder now and then produces nothing; the app says so, and she tries again.
+- runFlow:
+    when:
+      visible: "Couldn't record that video. Try again."
+    commands:
+      - tapOn: "Start recording"
+      - extendedWaitUntil:
+          visible: "0:(0[2-9]|[1-5][0-9])|[1-9][0-9]*:[0-9]{2}"
+          timeout: 15000
+      - tapOn: "Stop recording"
+- extendedWaitUntil:
+    visible: "Saving to this listing · 0 photos, 1 video"
+    timeout: 15000
+- assertVisible: "Last video"
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Video 1, [0-9]+:[0-9]{2}"
+    timeout: 10000
+- tapOn: "Back"
+- assertVisible: ".*0 photos, 1 video"

@@ -9,6 +9,7 @@ import com.crystallistings.domain.ListingForm
 import com.crystallistings.domain.Listings
 import com.crystallistings.domain.ListingsView
 import com.crystallistings.domain.SaveResult
+import com.crystallistings.domain.Shot
 import com.crystallistings.domain.listingsView
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -55,16 +56,51 @@ class ListingsViewModel(
      * Takes one photo with [camera] into listing [id] as its next numbered file. Returns the listing with
      * the photo added, or null if the camera couldn't take it (then nothing is kept).
      */
-    suspend fun takePhoto(id: String, camera: ListingCamera): Listing? {
+    suspend fun takePhoto(id: String, camera: ListingCamera): Listing? = capture(id, Shot.Photo) { file -> camera.takePhoto(file) }
+
+    /**
+     * Records a video with [camera] into listing [id], with sound if [audio], from now until [until] returns;
+     * [onStarted] says when recording has begun. The file is kept exactly as the camera wrote it, as the
+     * listing's next numbered file. Returns the listing with the video added, or null if it couldn't be
+     * recorded (then nothing is kept). Cancelled, it stops the camera and keeps nothing.
+     */
+    suspend fun recordVideo(
+        id: String,
+        camera: ListingCamera,
+        audio: Boolean,
+        onStarted: () -> Unit = {},
+        until: suspend () -> Unit,
+    ): Listing? = capture(id, Shot.Video) { file ->
+        val recording = camera.startRecording(file, audio)
+        onStarted()
+        try {
+            until()
+        } catch (e: CancellationException) {
+            withContext(NonCancellable) { runCatching { recording.stop() } }
+            throw e
+        }
+        recording.stop()
+    }
+
+    /**
+     * Has [shoot] write one [shot] into a new capture file in listing [id], then files it as the listing's
+     * next numbered file. Null if anything fails, and then what is left of it goes.
+     */
+    private suspend fun capture(id: String, shot: Shot, shoot: suspend (File) -> Unit): Listing? {
         var capture: File? = null
         val listing = try {
-            val file = withContext(io) { listings.newCapture(id) }.also { capture = it }
-            camera.takePhoto(file)
-            withContext(io) { listings.addPhoto(id, file) }
+            val file = withContext(io) { listings.newCapture(id, shot) }.also { capture = it }
+            shoot(file)
+            withContext(io) {
+                when (shot) {
+                    Shot.Photo -> listings.addPhoto(id, file)
+                    Shot.Video -> listings.addVideo(id, file)
+                }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            Log.w(TAG, "Couldn't take a photo into listing $id", e)
+            Log.w(TAG, "Couldn't take a ${shot.name.lowercase()} into listing $id", e)
             null
         } finally {
             // Moved into place once added; otherwise what is left of the shot goes.

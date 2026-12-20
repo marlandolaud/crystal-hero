@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- The in-app camera. Photos are saved in app-private storage, so no storage permission is needed. -->
+    <!-- The in-app camera. Photos and videos are saved in app-private storage, so no storage permission is needed. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Sound for videos. Refused, videos are recorded without it. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <application

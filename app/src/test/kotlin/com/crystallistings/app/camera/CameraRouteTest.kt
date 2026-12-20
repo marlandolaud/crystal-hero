@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -68,6 +69,21 @@ class CameraRouteTest {
             .putExtra("android.content.pm.extra.REQUEST_PERMISSIONS_RESULTS", intArrayOf(PackageManager.PERMISSION_DENIED))
         shadow.receiveResult(request, Activity.RESULT_OK, answer)
         waitFor(hasText("Allow the camera to take photos"))
+    }
+
+    @Test
+    fun theRecordingTimeCountsUpWhileRecording() {
+        shadowOf(app).grantPermissions(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+        show(newListing())
+        waitFor(hasContentDescription("Take photo"))
+        compose.onNodeWithText("Video").performClick()
+        waitFor(hasContentDescription("Start recording"))
+        compose.onNodeWithContentDescription("Start recording").performClick()
+        waitFor(hasText("0:00"))
+
+        compose.mainClock.advanceTimeBy(2_100)
+
+        waitFor(hasText("0:02"))
     }
 
     @Test
