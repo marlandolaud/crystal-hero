@@ -3,6 +3,13 @@ appId: com.crystallistings.app
 ---
 - launchApp:
     clearState: true
+# Slow emulators sometimes show a system "isn't responding" dialog for another app
+# (often the launcher) over ours. Close it if it's there; it isn't part of this app.
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Close app"
 - assertVisible: "Listings"
 - assertVisible: "No listings yet"
 - assertVisible: "New listing"

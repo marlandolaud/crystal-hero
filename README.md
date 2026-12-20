@@ -52,4 +52,6 @@ adb wait-for-device
 ./gradlew allTests
 ```
 
+Maestro sends usage analytics by default; set `MAESTRO_CLI_NO_ANALYTICS=1` to turn that off. On a slow or headless emulator, the launcher sometimes shows an "isn't responding" dialog over the app. The flows close it if it appears.
+
 To try the app by hand: `./gradlew :app:installDebug`, then open Crystal Listings on the emulator.
