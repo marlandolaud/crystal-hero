@@ -26,6 +26,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -96,7 +99,7 @@ private fun ListingCards(listings: List<ListingSummary>, onOpen: (String) -> Uni
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(56.dp).background(CoverTint, RoundedCornerShape(12.dp)))
+                    Cover(listing)
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                         Text(listing.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                         Text(
@@ -114,6 +117,23 @@ private fun ListingCards(listings: List<ListingSummary>, onOpen: (String) -> Uni
 }
 
 private val CoverTint = Color(0xFFF1EEFA)
+
+/** The listing's first photo, loaded by Coil; a plain tile until it has one. */
+@Composable
+private fun Cover(listing: ListingSummary) {
+    val shape = RoundedCornerShape(12.dp)
+    val modifier = Modifier.size(56.dp).clip(shape).background(CoverTint, shape)
+    if (listing.cover == null) {
+        Box(modifier)
+    } else {
+        AsyncImage(
+            model = listing.cover,
+            contentDescription = "Cover of ${listing.title}",
+            contentScale = ContentScale.Crop,
+            modifier = modifier,
+        )
+    }
+}
 
 // Status colours from docs/mockups.
 private fun statusColor(status: String) = when (status) {

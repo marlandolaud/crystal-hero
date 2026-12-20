@@ -1,6 +1,9 @@
 package com.crystallistings.app
 
 import android.app.Application
+import android.content.Context
+import com.crystallistings.app.camera.CameraXCamera
+import com.crystallistings.app.camera.ListingCamera
 import androidx.room.Room
 import com.crystallistings.app.listing.ListingDatabase
 import com.crystallistings.app.listing.RoomListingIndex
@@ -18,4 +21,7 @@ class CrystalApplication : Application() {
             clock = Clock.systemDefaultZone(),
         )
     }
+
+    /** Makes the camera for one visit to the camera screen: CameraX. Replaceable so JVM tests can use a fake. */
+    var cameraFactory: (Context) -> ListingCamera = ::CameraXCamera
 }

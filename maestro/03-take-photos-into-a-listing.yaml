@@ -1,0 +1,37 @@
+# Taking photos into a listing: the camera asks for permission, saves each shot into the listing,
+# and Done returns to the listing's photo grid; Listings shows the cover and the photo count.
+appId: com.crystallistings.app
+---
+- launchApp:
+    clearState: true
+    permissions:
+      camera: deny
+# Slow emulators sometimes show a system "isn't responding" dialog for another app
+# (often the launcher) over ours. Close it if it's there; it isn't part of this app.
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Close app"
+- tapOn: "New listing"
+- tapOn: "Title"
+- inputText: "Quartz necklace"
+- hideKeyboard
+- tapOn: "Take photos"
+# The system asks first; refusing shows why the camera is needed.
+- tapOn: "Don.t allow"
+- assertVisible: "Allow the camera to take photos"
+- tapOn: "Allow camera"
+- tapOn: "While using the app"
+- assertVisible: "Saving to this listing · 0 photos"
+- assertVisible: "Quartz necklace"
+- tapOn: "Take photo"
+- extendedWaitUntil:
+    visible: "Saving to this listing · 1 photo"
+    timeout: 15000
+- assertVisible: "Last photo"
+- tapOn: "Done"
+- assertVisible: "Photo 1"
+- tapOn: "Back"
+- assertVisible: ".*1 photo"
+- assertVisible: "Cover of Quartz necklace"

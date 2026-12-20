@@ -21,6 +21,9 @@ private val random = SecureRandom()
 private fun shortId(): String = String(CharArray(4) { ID_ALPHABET[random.nextInt(ID_ALPHABET.length)] })
 
 private const val LISTING_JSON = "listing.json"
+
+/** A shot's file name: its number, then any extension (01.jpg, 02.mp4). */
+private val numbered = Regex("(\\d+)\\.\\w+")
 private val shortDate = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
 
 /**
@@ -58,7 +61,7 @@ class Listings(
     fun update(id: String, form: ListingForm): SaveResult {
         val (checked, errors) = check(form)
         if (checked == null) return SaveResult.Invalid(errors)
-        val current = checkNotNull(folderOf(id)) { "No listing $id on the phone" }
+        val current = existingFolder(id)
         val listing = readListing(current).copy(
             title = checked.title,
             description = checked.description,
@@ -71,18 +74,51 @@ class Listings(
         return SaveResult.Saved(listing)
     }
 
+    /**
+     * A new, empty file in listing [id]'s folder for the camera to write one shot into; pass it to
+     * [addPhoto] once written. Hidden (leading dot), so it is never taken for one of the listing's photos.
+     */
+    fun newCapture(id: String): File {
+        return File.createTempFile(".capture-", ".jpg", existingFolder(id))
+    }
+
+    /** Files the shot the camera wrote into [captured] as listing [id]'s next numbered photo (01.jpg, 02.jpg, …). */
+    fun addPhoto(id: String, captured: File): Listing {
+        val folder = existingFolder(id)
+        val current = readListing(folder)
+        val photo = File(folder, "%02d.jpg".format(nextNumber(folder, current.photos)))
+        Files.move(captured.toPath(), photo.toPath())
+        val listing = current.copy(photos = current.photos + photo.name)
+        try {
+            save(listing, folder)
+        } catch (e: Exception) {
+            // Not in listing.json, so not one of its photos: hand the shot back rather than leave it numbered.
+            Files.move(photo.toPath(), captured.toPath())
+            throw e
+        }
+        return listing
+    }
+
     /** Every listing, newest first, as the Listings screen shows them. */
-    fun summaries(): List<ListingSummary> =
-        index.all().sortedByDescending { it.createdAt }.map { listing ->
+    fun summaries(): List<ListingSummary> {
+        val folders = listingFolders().associateBy { idOfFolder(it.name) }
+        return index.all().sortedByDescending { it.createdAt }.map { listing ->
             val date = shortDate.format(listing.createdAt.atZone(clock.zone))
-            val photos = listing.photos.size
             ListingSummary(
                 title = listing.title,
                 id = listing.id,
-                meta = "$date · $photos ${if (photos == 1) "photo" else "photos"}",
+                meta = "$date · ${mediaCount(listing.photos)}",
                 status = listing.status.label,
+                cover = listing.photos.firstOrNull()?.let { first -> folders[listing.id]?.let { File(it, first) } },
             )
         }
+    }
+
+    /** Listing [id]'s photo and video files, in display order; none if it isn't on the phone. */
+    fun photoFiles(id: String): List<File> {
+        val folder = folderOf(id) ?: return emptyList()
+        return readListing(folder).photos.map { File(folder, it) }
+    }
 
     /** Replaces the index with the listings in the folders on the phone. */
     fun rebuildIndex() {
@@ -118,11 +154,19 @@ class Listings(
         return File(root, "${date.year}/${folderName(date, listing.title, listing.id)}")
     }
 
+    private fun existingFolder(id: String): File = checkNotNull(folderOf(id)) { "No listing $id on the phone" }
+
     private fun folderOf(id: String): File? = listingFolders().firstOrNull { idOfFolder(it.name) == id }
 
     private fun unusedId(): String {
         val taken = listingFolders().map { idOfFolder(it.name) }.toSet()
         return generateSequence(newId).first { it !in taken }
+    }
+
+    /** One past the highest number taken by a file in [folder] or a name in [photos]: 1 for an empty listing. */
+    private fun nextNumber(folder: File, photos: List<String>): Int {
+        val names = folder.list().orEmpty().toList() + photos
+        return 1 + names.mapNotNull { numbered.matchEntire(it)?.groupValues?.get(1)?.toInt() }.fold(0, ::maxOf)
     }
 
     /** Every listing folder on the phone: <root>/<year>/<folder>. */

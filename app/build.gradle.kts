@@ -62,6 +62,10 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.coil.compose)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
@@ -78,6 +82,7 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.rules)
 }
 
 // Robolectric under JaCoCo needs classes without location info kept.
@@ -88,13 +93,15 @@ tasks.withType<Test>().configureEach {
     }
 }
 
-// Generated code only; everything hand-written counts toward coverage.
+// Generated code, plus the CameraX adapter: it needs real camera hardware, so it is covered by the
+// device test (TakePhotosDeviceTest) rather than on the JVM. Everything else counts toward coverage.
 val coverageExclusions = listOf(
     "**/R.class",
     "**/R$*.class",
     "**/BuildConfig.*",
     "**/Manifest*.*",
     "**/ComposableSingletons*",
+    "**/camera/CameraXCamera*",
 )
 
 val jacocoClassDirs = layout.buildDirectory.map { build ->
