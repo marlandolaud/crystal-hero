@@ -1,0 +1,33 @@
+# Creating a listing: a title is required, and the saved listing shows on Listings as On phone.
+appId: com.crystallistings.app
+---
+- launchApp:
+    clearState: true
+# Slow emulators sometimes show a system "isn't responding" dialog for another app
+# (often the launcher) over ours. Close it if it's there; it isn't part of this app.
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Close app"
+- tapOn: "New listing"
+- tapOn: "Save"
+- assertVisible: "Add a title"
+- tapOn: "Title"
+- inputText: "Quartz necklace"
+- tapOn: "Price"
+- inputText: "24.50"
+- hideKeyboard
+- tapOn: "Save"
+- assertVisible: "Quartz necklace"
+- assertVisible: "On phone"
+- assertVisible: ".*0 photos"
+- assertNotVisible: "No listings yet"
+# Edit the title and see the list change.
+- tapOn: "Quartz necklace"
+- tapOn: "Quartz necklace"
+- eraseText: 20
+- inputText: "Rose quartz necklace"
+- hideKeyboard
+- tapOn: "Save"
+- assertVisible: "Rose quartz necklace"

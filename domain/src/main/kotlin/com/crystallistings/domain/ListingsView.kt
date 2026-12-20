@@ -1,7 +1,15 @@
 package com.crystallistings.domain
 
-/** What the Listings screen needs to know about one listing. */
-data class ListingSummary(val title: String)
+/**
+ * What the Listings screen needs to know about one listing: its [title], a [meta] line with date and
+ * photo count ("Dec 20 · 6 photos") and where it is kept ([status], "On phone" or "On share").
+ */
+data class ListingSummary(
+    val title: String,
+    val id: String = "",
+    val meta: String = "",
+    val status: String = "On phone",
+)
 
 /** What the Listings screen shows. */
 sealed interface ListingsView {

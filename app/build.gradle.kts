@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.ksp)
     jacoco
 }
 
@@ -55,6 +56,12 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
@@ -64,6 +71,7 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(composeBom)
     testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.kotlinx.coroutines.test)
 
     // UI tests on a device or emulator.
     androidTestImplementation(composeBom)
@@ -136,4 +144,9 @@ tasks.register<Exec>("maestroTest") {
     workingDir = rootProject.projectDir
     val maestro = File(System.getProperty("user.home"), ".maestro/bin/maestro")
     commandLine(if (maestro.exists()) maestro.path else "maestro", "test", "maestro")
+}
+
+// connectedDebugAndroidTest uninstalls the app when it finishes, so Maestro's install must come after it.
+tasks.configureEach {
+    if (name == "installDebug") mustRunAfter("connectedDebugAndroidTest")
 }

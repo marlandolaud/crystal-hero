@@ -47,4 +47,28 @@ class ListingsScreenTest {
 
         assertEquals(1, taps)
     }
+
+    @Test
+    fun eachListingShowsItsDatePhotoCountAndStatus() {
+        val view = ListingsView.Showing(
+            listOf(ListingSummary("Quartz necklace", id = "a1b2", meta = "Dec 20 · 0 photos", status = "On phone")),
+        )
+        compose.setContent { ListingsScreen(view, onNewListing = {}) }
+
+        compose.onNodeWithText("Dec 20 · 0 photos").assertIsDisplayed()
+        compose.onNodeWithText("On phone").assertIsDisplayed()
+    }
+
+    @Test
+    fun tappingAListingOpensIt() {
+        val opened = mutableListOf<String>()
+        val view = ListingsView.Showing(
+            listOf(ListingSummary("Quartz necklace", id = "a1b2"), ListingSummary("Citrine point", id = "c3d4")),
+        )
+        compose.setContent { ListingsScreen(view, onNewListing = {}, onOpenListing = { opened += it }) }
+
+        compose.onNodeWithText("Citrine point").performClick()
+
+        assertEquals(listOf("c3d4"), opened)
+    }
 }

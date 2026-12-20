@@ -1,0 +1,131 @@
+package com.crystallistings.domain
+
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.SecureRandom
+import java.time.Clock
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+
+sealed interface SaveResult {
+    data class Saved(val listing: Listing) : SaveResult
+    data class Invalid(val errors: FormErrors) : SaveResult
+}
+
+private const val ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
+private val random = SecureRandom()
+
+/** A random 4-character id like a1b2. Short, so not unique by itself: [Listings] redraws one in use. */
+private fun shortId(): String = String(CharArray(4) { ID_ALPHABET[random.nextInt(ID_ALPHABET.length)] })
+
+private const val LISTING_JSON = "listing.json"
+private val shortDate = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
+
+/**
+ * Listings on the phone. Each listing's folder under [root] (<root>/<year>/<folder>/listing.json) is the
+ * source of truth; [index] only mirrors it for fast listing and search.
+ */
+class Listings(
+    private val root: File,
+    private val index: ListingIndex,
+    private val clock: Clock,
+    private val newId: () -> String = ::shortId,
+) {
+    fun create(form: ListingForm): SaveResult {
+        val (checked, errors) = check(form)
+        if (checked == null) return SaveResult.Invalid(errors)
+        val listing = Listing(
+            id = unusedId(),
+            title = checked.title,
+            description = checked.description,
+            price = checked.price,
+            createdAt = clock.instant().truncatedTo(ChronoUnit.SECONDS),
+            photos = emptyList(),
+            status = ListingStatus.Draft,
+        )
+        val folder = folderFor(listing)
+        folder.mkdirs()
+        save(listing, folder)
+        return SaveResult.Saved(listing)
+    }
+
+    /** The listing with this [id], read from its folder; null if it isn't on the phone. */
+    fun get(id: String): Listing? = folderOf(id)?.let { readListing(it) }
+
+    /** Changes the title, description and price of listing [id]. A new title renames its folder. */
+    fun update(id: String, form: ListingForm): SaveResult {
+        val (checked, errors) = check(form)
+        if (checked == null) return SaveResult.Invalid(errors)
+        val current = checkNotNull(folderOf(id)) { "No listing $id on the phone" }
+        val listing = readListing(current).copy(
+            title = checked.title,
+            description = checked.description,
+            price = checked.price,
+        )
+        // Only the title part of the name changes: the date stays the one it was created under.
+        val folder = File(current.parentFile, folderName(dateOfFolder(current.name), listing.title, id))
+        if (folder != current) Files.move(current.toPath(), folder.toPath())
+        save(listing, folder)
+        return SaveResult.Saved(listing)
+    }
+
+    /** Every listing, newest first, as the Listings screen shows them. */
+    fun summaries(): List<ListingSummary> =
+        index.all().sortedByDescending { it.createdAt }.map { listing ->
+            val date = shortDate.format(listing.createdAt.atZone(clock.zone))
+            val photos = listing.photos.size
+            ListingSummary(
+                title = listing.title,
+                id = listing.id,
+                meta = "$date · $photos ${if (photos == 1) "photo" else "photos"}",
+                status = listing.status.label,
+            )
+        }
+
+    /** Replaces the index with the listings in the folders on the phone. */
+    fun rebuildIndex() {
+        index.replaceAll(listingFolders().mapNotNull(::readCompleteListing))
+    }
+
+    /** Rebuilds the index if it is empty, e.g. after the app's database was lost. */
+    fun rebuildIndexIfEmpty() {
+        if (index.all().isEmpty()) rebuildIndex()
+    }
+
+    /** The folder's listing, or null if it has no readable listing.json (it is incomplete). */
+    private fun readCompleteListing(folder: File): Listing? =
+        if (File(folder, LISTING_JSON).isFile) runCatching { readListing(folder) }.getOrNull() else null
+
+    /** Writes listing.json (whole, or not at all), then the index. */
+    private fun save(listing: Listing, folder: File) {
+        val temp = File(folder, "$LISTING_JSON.tmp")
+        temp.writeText(ListingJson.encode(listing))
+        Files.move(
+            temp.toPath(),
+            File(folder, LISTING_JSON).toPath(),
+            StandardCopyOption.REPLACE_EXISTING,
+            StandardCopyOption.ATOMIC_MOVE,
+        )
+        index.put(listing)
+    }
+
+    private fun readListing(folder: File): Listing = ListingJson.decode(File(folder, LISTING_JSON).readText())
+
+    private fun folderFor(listing: Listing): File {
+        val date = listing.createdAt.atZone(clock.zone).toLocalDate()
+        return File(root, "${date.year}/${folderName(date, listing.title, listing.id)}")
+    }
+
+    private fun folderOf(id: String): File? = listingFolders().firstOrNull { idOfFolder(it.name) == id }
+
+    private fun unusedId(): String {
+        val taken = listingFolders().map { idOfFolder(it.name) }.toSet()
+        return generateSequence(newId).first { it !in taken }
+    }
+
+    /** Every listing folder on the phone: <root>/<year>/<folder>. */
+    private fun listingFolders(): List<File> =
+        root.listFiles().orEmpty().flatMap { year -> year.listFiles().orEmpty().filter { it.isDirectory } }
+}

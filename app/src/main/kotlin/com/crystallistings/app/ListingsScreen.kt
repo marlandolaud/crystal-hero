@@ -1,10 +1,13 @@
 package com.crystallistings.app
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -23,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -30,7 +34,7 @@ import com.crystallistings.domain.ListingSummary
 import com.crystallistings.domain.ListingsView
 
 @Composable
-fun ListingsScreen(view: ListingsView, onNewListing: () -> Unit) {
+fun ListingsScreen(view: ListingsView, onNewListing: () -> Unit, onOpenListing: (String) -> Unit = {}) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
@@ -57,7 +61,7 @@ fun ListingsScreen(view: ListingsView, onNewListing: () -> Unit) {
             )
             when (view) {
                 ListingsView.Empty -> EmptyListings()
-                is ListingsView.Showing -> ListingCards(view.listings)
+                is ListingsView.Showing -> ListingCards(view.listings, onOpenListing)
             }
         }
     }
@@ -78,25 +82,55 @@ private fun EmptyListings() {
 }
 
 @Composable
-private fun ListingCards(listings: List<ListingSummary>) {
+private fun ListingCards(listings: List<ListingSummary>, onOpen: (String) -> Unit) {
     LazyColumn(
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         items(listings) { listing ->
             Card(
+                onClick = { onOpen(listing.id) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
-                Text(
-                    listing.title,
-                    modifier = Modifier.padding(16.dp),
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(56.dp).background(CoverTint, RoundedCornerShape(12.dp)))
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        Text(listing.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            listing.meta,
+                            modifier = Modifier.padding(top = 2.dp),
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    StatusChip(listing.status)
+                }
             }
         }
     }
+}
+
+private val CoverTint = Color(0xFFF1EEFA)
+
+// Status colours from docs/mockups.
+private fun statusColor(status: String) = when (status) {
+    "On share" -> Color(0xFF1F7A4D)
+    else -> Color(0xFFB4530A)
+}
+
+@Composable
+fun StatusChip(status: String) {
+    val color = statusColor(status)
+    Text(
+        status,
+        modifier = Modifier
+            .background(color.copy(alpha = 0.1f), RoundedCornerShape(50))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        color = color,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+    )
 }
