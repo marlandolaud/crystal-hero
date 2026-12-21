@@ -8,7 +8,13 @@ import com.crystallistings.app.camera.ListingCamera
 import com.crystallistings.app.camera.VideoSettings
 import com.crystallistings.app.settings.SettingsStore
 import com.crystallistings.app.settings.encryptedPrefs
+import com.crystallistings.app.sync.SendToShare
+import com.crystallistings.domain.RemoteFiles
+import com.crystallistings.domain.SambaSettings
 import com.crystallistings.domain.SambaShare
+import com.crystallistings.domain.ShareUpload
+import androidx.work.Configuration
+import androidx.work.WorkManager
 import com.crystallistings.smb.JcifsShare
 import coil.ImageLoader
 import coil.ImageLoaderFactory
@@ -20,7 +26,10 @@ import com.crystallistings.domain.Listings
 import java.io.File
 import java.time.Clock
 
-class CrystalApplication : Application(), ImageLoaderFactory {
+class CrystalApplication : Application(), ImageLoaderFactory, Configuration.Provider {
+    /** WorkManager starts when first used, with its defaults, rather than at app start-up. */
+    override val workManagerConfiguration: Configuration get() = Configuration.Builder().build()
+
     /** Listings live in app-private storage (never the camera roll), indexed in Room. */
     val listings: Listings by lazy {
         val db = Room.databaseBuilder(this, ListingDatabase::class.java, "listing-index.db").build()
@@ -47,6 +56,15 @@ class CrystalApplication : Application(), ImageLoaderFactory {
 
     /** The home Samba share. Replaceable so JVM tests can use a fake. */
     var sambaShare: SambaShare = JcifsShare()
+
+    /** Opens the files on the share listings are sent to. Replaceable so JVM tests can use a fake. */
+    var remoteFiles: (SambaSettings) -> RemoteFiles = { JcifsShare().files(it) }
+
+    /** Sends a listing's files to the share, for the background job. */
+    val shareUpload: ShareUpload by lazy { ShareUpload(listings, Clock.systemDefaultZone()) }
+
+    /** Queues listings to be sent to the share, in the background. */
+    val sendToShare: SendToShare by lazy { SendToShare(WorkManager.getInstance(this)) { settings } }
 
     /** Coil, able to draw a video's thumbnail from one of its frames as well as photos. */
     override fun newImageLoader(): ImageLoader =

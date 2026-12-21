@@ -4,6 +4,7 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.SecureRandom
+import java.time.Instant
 import java.time.Clock
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -23,7 +24,7 @@ private val random = SecureRandom()
 /** A random 4-character id like a1b2. Short, so not unique by itself: [Listings] redraws one in use. */
 private fun shortId(): String = String(CharArray(4) { ID_ALPHABET[random.nextInt(ID_ALPHABET.length)] })
 
-private const val LISTING_JSON = "listing.json"
+internal const val LISTING_JSON = "listing.json"
 
 /** A shot's file name: its number, then any extension (01.jpg, 02.mp4). */
 private val numbered = Regex("(\\d+)\\.\\w+")
@@ -186,6 +187,17 @@ class Listings(
         val folder = folderOf(id) ?: return emptyList()
         return readListing(folder).photos.map { File(folder, it) }
     }
+
+    /** Marks listing [id] on the share: every file was verified there [at] that moment. Returns the listing. */
+    fun markUploaded(id: String, at: Instant): Listing {
+        val folder = existingFolder(id)
+        val listing = readListing(folder).copy(status = ListingStatus.Uploaded, uploadedAt = at)
+        save(listing, folder)
+        return listing
+    }
+
+    /** Where listing [id]'s folder sits under the root, e.g. 2026/2026-12-20_quartz-necklace_a1b2. */
+    fun folderPath(id: String): String = existingFolder(id).relativeTo(root).invariantSeparatorsPath
 
     /** Replaces the index with the listings in the folders on the phone. */
     fun rebuildIndex() {

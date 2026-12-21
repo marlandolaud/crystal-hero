@@ -29,6 +29,7 @@ internal object ListingJson {
             put("createdAt", JsonPrimitive(listing.createdAt.toString()))
             put("photos", JsonArray(listing.photos.map(::JsonPrimitive)))
             put("status", JsonPrimitive(listing.status.json))
+            listing.uploadedAt?.let { put("uploadedAt", JsonPrimitive(it.toString())) }
         },
     )
 
@@ -44,6 +45,7 @@ internal object ListingJson {
             createdAt = Instant.parse(string("createdAt")),
             photos = obj.getValue("photos").jsonArray.map { it.jsonPrimitive.content },
             status = ListingStatus.fromJson(string("status")),
+            uploadedAt = obj["uploadedAt"]?.let { Instant.parse(it.jsonPrimitive.content) },
         )
     }
 }

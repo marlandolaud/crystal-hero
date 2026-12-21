@@ -51,6 +51,7 @@ dependencies {
     implementation(project(":domain"))
     implementation(project(":smb"))
     implementation(libs.androidx.security.crypto)
+    implementation(libs.androidx.work.runtime)
 
     val composeBom = platform(libs.androidx.compose.bom)
     implementation(composeBom)
@@ -80,6 +81,7 @@ dependencies {
     testImplementation(composeBom)
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.androidx.work.testing)
 
     // UI tests on a device or emulator.
     androidTestImplementation(composeBom)
@@ -87,6 +89,7 @@ dependencies {
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.rules)
+    androidTestImplementation(libs.androidx.work.testing)
 }
 
 // Robolectric under JaCoCo needs classes without location info kept.

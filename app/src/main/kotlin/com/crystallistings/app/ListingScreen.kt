@@ -52,7 +52,8 @@ import java.io.File
  * [status] ("On phone", …) is shown once the listing exists, and [photos] are its photo files in order:
  * she reorders them with [onMovePhoto] (the file and its new position) and deletes one with [onDeletePhoto];
  * tapping a photo opens it in the editor ([onOpenPhoto]).
- * Take photos hands over what she typed, to be saved before the camera opens. [snackbar] shows what went wrong.
+ * Take photos hands over what she typed, to be saved before the camera opens; so does Send to share, shown only
+ * when [onSendToShare] is given. [snackbar] shows what went wrong.
  */
 @Composable
 fun ListingScreen(
@@ -66,6 +67,7 @@ fun ListingScreen(
     onMovePhoto: (File, Int) -> Unit = { _, _ -> },
     onDeletePhoto: (File) -> Unit = {},
     onOpenPhoto: (File) -> Unit = {},
+    onSendToShare: ((ListingForm) -> Unit)? = null,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     var title by rememberSaveable { mutableStateOf(initial.title) }
@@ -143,6 +145,15 @@ fun ListingScreen(
                 border = BorderStroke(1.5.dp, Lavender),
             ) {
                 Text("Take photos", fontWeight = FontWeight.SemiBold)
+            }
+            if (onSendToShare != null) {
+                Button(
+                    onClick = { onSendToShare(ListingForm(title, description, price)) },
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Text("Send to share", fontWeight = FontWeight.SemiBold)
+                }
             }
             Spacer(Modifier.padding(top = 8.dp))
         }

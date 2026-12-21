@@ -16,6 +16,9 @@ import com.crystallistings.domain.ListingsView
 import com.crystallistings.domain.SaveResult
 import com.crystallistings.domain.Shot
 import com.crystallistings.domain.listingsView
+import com.crystallistings.domain.Sending
+import com.crystallistings.domain.withSending
+import com.crystallistings.app.sync.SendToShare
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
@@ -34,9 +37,15 @@ private const val TAG = "ListingsViewModel"
 class ListingsViewModel(
     private val listings: Listings,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** Sends listings to the share; none, and nothing is ever sent. */
+    private val sendToShare: SendToShare? = null,
 ) : ViewModel() {
     private val photoChanges = Mutex()
     private val _view = MutableStateFlow<ListingsView?>(null)
+    private val _sending = MutableStateFlow(emptyMap<String, Sending>())
+
+    /** Listings queued or being sent to the share, by id. */
+    val sending: StateFlow<Map<String, Sending>> = _sending
 
     /** What the Listings screen shows; null until the index has been read. */
     val view: StateFlow<ListingsView?> = _view
@@ -46,6 +55,25 @@ class ListingsViewModel(
             withContext(io) { listings.rebuildIndexIfEmpty() }
             refresh()
         }
+        // A send moving along or finishing changes what Listings shows.
+        sendToShare?.let { queue ->
+            viewModelScope.launch {
+                queue.sending.collect {
+                    _sending.value = it
+                    refresh()
+                }
+            }
+        }
+    }
+
+    /**
+     * Queues listing [id] to be sent to the share in the background. Returns false, sending nothing, if the
+     * share isn't set up in Settings.
+     */
+    suspend fun sendToShare(id: String): Boolean {
+        val queue = sendToShare ?: return false
+        val total = withContext(io) { listings.photoFiles(id).size }
+        return withContext(io) { queue.send(id, total) }
     }
 
     suspend fun load(id: String): Listing? = withContext(io) { listings.get(id) }
@@ -177,6 +205,6 @@ class ListingsViewModel(
     }
 
     private suspend fun refresh() {
-        _view.value = listingsView(withContext(io) { listings.summaries() })
+        _view.value = listingsView(withSending(withContext(io) { listings.summaries() }, _sending.value))
     }
 }

@@ -9,7 +9,12 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 
 class MainActivity : ComponentActivity() {
     private val viewModel: ListingsViewModel by viewModels {
-        viewModelFactory { initializer { ListingsViewModel((application as CrystalApplication).listings) } }
+        viewModelFactory {
+            initializer {
+                val app = application as CrystalApplication
+                ListingsViewModel(app.listings, sendToShare = app.sendToShare)
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

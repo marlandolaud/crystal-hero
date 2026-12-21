@@ -4,14 +4,21 @@
 
 **Blocked by:** 03, 08
 
-**Status:** ready-for-agent
+**Status:** done
 
 Spec: `docs/spec.md` · Mockups: `docs/mockups/`
 
-- [ ] Nothing uploads unless she taps Send to share
-- [ ] Each file uploads as a .part file and is renamed when complete; the remote size of every file is checked against the local one
-- [ ] listing.json is written last, with status uploaded and uploadedAt, so a folder without it is known to be incomplete
-- [ ] Killing the app mid-upload and reopening resumes or retries without duplicate or half-written files
-- [ ] With the server unreachable, the listing shows Waiting for home Wi-Fi and uploads once it is reachable
-- [ ] Integration tests cover a full upload, a failed size check, and an interrupted upload against the Docker Samba server
-- [ ] Unit, integration and UI tests cover the new behaviour; the full suite passes, coverage stays at 90% or above, and mutation testing reports no surviving mutants worth killing
+- [x] Nothing uploads unless she taps Send to share
+- [x] Each file uploads as a .part file and is renamed when complete; the remote size of every file is checked against the local one
+- [x] listing.json is written last, with status uploaded and uploadedAt, so a folder without it is known to be incomplete
+- [x] Killing the app mid-upload and reopening resumes or retries without duplicate or half-written files
+- [x] With the server unreachable, the listing shows Waiting for home Wi-Fi and uploads once it is reachable
+- [x] Integration tests cover a full upload, a failed size check, and an interrupted upload against the Docker Samba server
+- [x] Unit, integration and UI tests cover the new behaviour; the full suite passes, coverage stays at 90% or above, and mutation testing reports no surviving mutants worth killing
+
+**Notes (2026-12-20):**
+
+- Upload only on home Wi-Fi is already honoured here: the job needs an unmetered network when it is on, any network when it is off. Ticket 10's check for it can build on this.
+- Any failed attempt (server unreachable, wrong password, a size mismatch) is retried, and the listing shows Waiting for home Wi-Fi while it waits. A distinct "Couldn't send: …" state for errors that waiting won't fix is not built yet.
+- Retries back off linearly from 2 minutes, so after a long time away from home the next try can be a while off.
+- No Maestro flow: Send to share is covered by Robolectric flow tests, the device test `SendToShareDeviceTest`, and the smb integration tests against Docker Samba.

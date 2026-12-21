@@ -1,8 +1,10 @@
 package com.crystallistings.smb
 
 import com.crystallistings.domain.ConnectionResult
+import com.crystallistings.domain.RemoteFiles
 import com.crystallistings.domain.SambaSettings
 import com.crystallistings.domain.SambaShare
+import com.crystallistings.domain.ShareUnreachable
 import jcifs.CIFSContext
 import jcifs.config.PropertyConfiguration
 import jcifs.context.BaseContext
@@ -11,6 +13,7 @@ import jcifs.smb.NtlmPasswordAuthenticator
 import jcifs.smb.SmbAuthException
 import jcifs.smb.SmbException
 import jcifs.smb.SmbFile
+import java.io.InputStream
 import java.net.ConnectException
 import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
@@ -22,8 +25,7 @@ class JcifsShare : SambaShare {
 
     override fun test(settings: SambaSettings): ConnectionResult = try {
         // A share the server doesn't have throws; a folder the share doesn't have just isn't there.
-        val folder = if (settings.folder.isEmpty()) "" else "${settings.folder}/"
-        val found = SmbFile("smb://${settings.server}/${settings.share}/$folder", context(settings)).use { it.exists() }
+        val found = SmbFile(folderUrl(settings), context(settings)).use { it.exists() }
         if (found) ConnectionResult.Connected else ConnectionResult.FolderNotFound
     } catch (e: SmbAuthException) {
         // Logged in, but turned away at the share; anything else is the login itself failing.
@@ -34,12 +36,45 @@ class JcifsShare : SambaShare {
 
     private fun resultOf(e: SmbException): ConnectionResult = when {
         e.ntStatus == NtStatus.NT_STATUS_BAD_NETWORK_NAME -> ConnectionResult.ShareNotFound
-        e.causes().any { it is UnknownHostException || it is ConnectException || it is NoRouteToHostException || it is SocketTimeoutException } ->
-            ConnectionResult.ServerNotFound
+        e.unreachable() -> ConnectionResult.ServerNotFound
         else -> ConnectionResult.Failed(e.message)
     }
 
-    private fun Throwable.causes() = generateSequence(this) { it.cause }
+    /** The files in the folder set in [settings], on its share, to send listings into. */
+    fun files(settings: SambaSettings): RemoteFiles {
+        val tidy = settings.tidied()
+        return JcifsFiles(folderUrl(tidy), context(tidy))
+    }
+
+    private class JcifsFiles(private val folder: String, private val context: CIFSContext) : RemoteFiles {
+        override fun makeFolders(path: String) = on("$path/") { if (!it.exists()) it.mkdirs() }
+
+        override fun write(path: String, from: InputStream) = on(path) { file ->
+            file.openOutputStream(false).use { from.copyTo(it) }
+            Unit
+        }
+
+        override fun size(path: String): Long? = on(path) { if (it.exists()) it.length() else null }
+
+        override fun rename(from: String, to: String) = on(from) { file ->
+            SmbFile(folder + to, context).use { file.renameTo(it, true) }
+        }
+
+        override fun delete(path: String) = on(path) { if (it.exists()) it.delete() }
+
+        /** Runs [action] on the file at [path]; a server that can't be reached throws [ShareUnreachable]. */
+        private fun <T> on(path: String, action: (SmbFile) -> T): T = try {
+            SmbFile(folder + path, context).use(action)
+        } catch (e: SmbException) {
+            throw if (e.unreachable()) ShareUnreachable(e.message, e) else e
+        }
+    }
+
+    /** smb://server/share/folder/, or the top of the share when there is no folder. */
+    private fun folderUrl(settings: SambaSettings): String {
+        val folder = if (settings.folder.isEmpty()) "" else "${settings.folder}/"
+        return "smb://${settings.server}/${settings.share}/$folder"
+    }
 
     private fun context(settings: SambaSettings): CIFSContext {
         val properties = Properties().apply {
@@ -59,4 +94,9 @@ class JcifsShare : SambaShare {
     private companion object {
         const val TIMEOUT_MILLIS = "10000"
     }
+}
+
+/** Whether this failure is the server not being reached at all, rather than it saying no. */
+private fun Throwable.unreachable(): Boolean = generateSequence(this) { it.cause }.any {
+    it is UnknownHostException || it is ConnectException || it is NoRouteToHostException || it is SocketTimeoutException
 }

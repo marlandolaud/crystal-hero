@@ -1,0 +1,53 @@
+package com.crystallistings.app
+
+import com.crystallistings.domain.RemoteFiles
+import com.crystallistings.domain.ShareUnreachable
+import java.io.InputStream
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/**
+ * The share, kept in memory. [unreachable] fails every call as a server that can't be found does; [holdAfter]
+ * makes the upload wait, after that many files have landed, until [release].
+ */
+class FakeRemoteFiles : RemoteFiles {
+    val files: MutableMap<String, ByteArray> = ConcurrentHashMap()
+    @Volatile var unreachable = false
+    @Volatile private var hold: Pair<Int, CountDownLatch>? = null
+
+    fun holdAfter(files: Int) {
+        hold = files to CountDownLatch(1)
+    }
+
+    fun release() {
+        hold?.second?.countDown()
+    }
+
+    private fun reach() {
+        if (unreachable) throw ShareUnreachable("Server not found")
+    }
+
+    override fun makeFolders(path: String) = reach()
+
+    override fun write(path: String, from: InputStream) {
+        reach()
+        hold?.let { (after, gate) -> if (files.count { !it.key.endsWith("listing.json") } >= after) gate.await(5, TimeUnit.SECONDS) }
+        files[path] = from.readBytes()
+    }
+
+    override fun size(path: String): Long? {
+        reach()
+        return files[path]?.size?.toLong()
+    }
+
+    override fun rename(from: String, to: String) {
+        reach()
+        files[to] = checkNotNull(files.remove(from))
+    }
+
+    override fun delete(path: String) {
+        reach()
+        files.remove(path)
+    }
+}

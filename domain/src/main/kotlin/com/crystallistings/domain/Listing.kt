@@ -12,6 +12,8 @@ data class Listing(
     val createdAt: Instant,
     val photos: List<String>,
     val status: ListingStatus,
+    /** When every file was verified on the share; null until then. */
+    val uploadedAt: Instant? = null,
 )
 
 /** Where a listing is kept: [json] is how listing.json spells it, [label] how the screens show it. */

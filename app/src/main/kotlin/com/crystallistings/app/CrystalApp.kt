@@ -16,6 +16,7 @@ import androidx.navigation.compose.rememberNavController
 import com.crystallistings.domain.FormErrors
 import com.crystallistings.domain.Listing
 import com.crystallistings.domain.ListingForm
+import com.crystallistings.domain.ListingStatus
 import com.crystallistings.domain.ListingsView
 import com.crystallistings.domain.SaveResult
 import com.crystallistings.domain.moved
@@ -102,12 +103,15 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                     if (listing == null) nav.popBackStack() else photos = viewModel.photoFiles(id)
                 }
             }
+            val sending by viewModel.sending.collectAsState()
             listing?.let {
+                // Uploading or waiting for the share while it is being sent.
+                val inFlight = sending[id]
                 ListingFormRoute(
                     viewModel,
                     id,
                     it.toForm(),
-                    status = it.status.label,
+                    status = inFlight?.label ?: it.status.label,
                     photos = photos,
                     onDone = { nav.popBackStack() },
                     onTakePhotos = { nav.navigate("listing/$id/camera") },
@@ -123,6 +127,13 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                         }
                     },
                     onOpenPhoto = { file -> nav.navigate("listing/$id/photo/${file.name}") },
+                    // Only from the phone, and only once: not while it is being sent or once it is on the share.
+                    onSendToShare = if (it.status != ListingStatus.Draft || inFlight != null) null else { _ ->
+                        val queued = viewModel.sendToShare(id)
+                        // Not waited on: the snackbar stays up until it times out, and Save must work meanwhile.
+                        if (queued) nav.popBackStack() else scope.launch { snackbar.showSnackbar("Set up the share in Settings first") }
+                        queued
+                    },
                     snackbar = snackbar,
                 )
             }
@@ -161,13 +172,18 @@ private fun ListingFormRoute(
     onMovePhoto: (File, Int) -> Unit = { _, _ -> },
     onDeletePhoto: (File) -> Unit = {},
     onOpenPhoto: (File) -> Unit = {},
+    /** Sends the saved listing; returns whether it was queued (then this screen closes). */
+    onSendToShare: (suspend (id: String) -> Boolean)? = null,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val scope = rememberCoroutineScope()
     var errors by remember { mutableStateOf(FormErrors()) }
     var saving by remember { mutableStateOf(false) }
-    /** Saves [form], then [then] with the saved listing's id; or shows why it couldn't be saved. */
-    fun save(form: ListingForm, then: (String) -> Unit) {
+    /**
+     * Saves [form], then [then] with the saved listing's id, which returns whether this screen is leaving; or
+     * shows why it couldn't be saved.
+     */
+    fun save(form: ListingForm, then: suspend (String) -> Boolean) {
         // One save at a time: a double tap must not create the listing twice.
         if (saving) return
         saving = true
@@ -175,7 +191,7 @@ private fun ListingFormRoute(
         scope.launch(Dispatchers.Main.immediate) {
             when (val result = viewModel.save(id, form)) {
                 // Still "saving" while this screen leaves, so a tap during the transition can't save again.
-                is SaveResult.Saved -> then(result.listing.id)
+                is SaveResult.Saved -> saving = then(result.listing.id)
                 is SaveResult.Invalid -> {
                     errors = result.errors
                     saving = false
@@ -188,13 +204,14 @@ private fun ListingFormRoute(
         errors = errors,
         status = status,
         photos = photos,
-        onSave = { form -> save(form) { onDone() } },
+        onSave = { form -> save(form) { onDone(); true } },
         onBack = onDone,
         // Take photos saves what she typed first, so the camera has a listing folder to save into.
-        onTakePhotos = { form -> save(form, onTakePhotos) },
+        onTakePhotos = { form -> save(form) { onTakePhotos(it); true } },
         onMovePhoto = onMovePhoto,
         onDeletePhoto = onDeletePhoto,
         onOpenPhoto = onOpenPhoto,
+        onSendToShare = onSendToShare?.let { send -> { form -> save(form, send) } },
         snackbar = snackbar,
     )
 }

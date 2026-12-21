@@ -44,3 +44,16 @@ fun editorTitle(names: List<String>, name: String): String? {
     val position = photos.indexOf(name)
     return if (position < 0) null else "Photo ${position + 1} of ${photos.size}"
 }
+
+/** Where a listing she sent to the share stands while it isn't there yet; [label] is how the screens say it. */
+sealed class Sending(val label: String) {
+    /** Queued until the server can be reached (or, with Upload only on home Wi-Fi, the phone is on Wi-Fi). */
+    data object Waiting : Sending("Waiting for home Wi-Fi")
+
+    /** [done] of the listing's [total] photos and videos are on the share. */
+    data class Uploading(val done: Int, val total: Int) : Sending("Uploading $done of $total")
+}
+
+/** [listings] with those being sent, by id in [sending], showing how far along they are instead of their status. */
+fun withSending(listings: List<ListingSummary>, sending: Map<String, Sending>): List<ListingSummary> =
+    listings.map { listing -> sending[listing.id]?.let { listing.copy(status = it.label) } ?: listing }
