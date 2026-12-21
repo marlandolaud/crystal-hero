@@ -106,7 +106,7 @@ A third-party camera app’s videos were rejected by a sale platform as not high
 - **Bitrate:** the camera’s default for that quality, with no in-app re-encoding.
 - **Upload:** the original file goes to the share and to the share sheet unchanged.
 
-The camera screen shows the active quality (e.g. “1080p · 30”) so she can see it before recording. A listing’s grid shows videos with a play badge and duration; the editor offers trim only (start and end), done without re-encoding where the device allows.
+The camera screen shows the active quality (e.g. “1080p · 30”) so she can see it before recording. A listing’s grid shows videos with a play badge and duration; videos are kept as recorded, with no editing (trim was dropped from the roadmap on 2026-12-20).
 
 The rejected videos were recorded in Fossify Camera and uploaded to Depop. Fossify has its own video quality setting, which may have been set low. Depop doesn’t publish an exact minimum, so in milestone 1 record a 1080p clip in this app and upload it to Depop before building further. As a quick check today, recording in the phone’s stock camera app at 1080p and uploading that to Depop shows whether resolution was the cause.
 

@@ -4,7 +4,7 @@
 
 **Blocked by:** 04, 06
 
-**Status:** ready-for-agent
+**Status:** wontfix
 
 Spec: `docs/spec.md` · Mockups: `docs/mockups/`
 
@@ -13,3 +13,7 @@ Spec: `docs/spec.md` · Mockups: `docs/mockups/`
 - [ ] The duration badge in the grid updates after the trim
 - [ ] Cancel leaves the video unchanged
 - [ ] Unit, integration and UI tests cover the new behaviour; the full suite passes, coverage stays at 90% or above, and mutation testing reports no surviving mutants worth killing
+
+## Comments
+
+- 2026-12-20: Taken off the roadmap at her request. Videos are kept as recorded; tapping a video in the grid opens nothing.

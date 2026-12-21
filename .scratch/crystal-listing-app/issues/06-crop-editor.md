@@ -17,7 +17,7 @@ Spec: `docs/spec.md` · Mockups: `docs/mockups/`
 
 ## Comments
 
-- 2026-12-20: The editor is its own screen (`listing/{id}/photo/{name}`). The camera opens it after each photo it saves, and Save or Keep as is goes back to the camera. Tapping a photo tile in the grid opens it too, and goes back to the listing. A video tile opens nothing yet (trim is ticket 07). The title counts photos only, in the listing's order ("Photo 2 of 3").
+- 2026-12-20: The editor is its own screen (`listing/{id}/photo/{name}`). The camera opens it after each photo it saves, and Save or Keep as is goes back to the camera. Tapping a photo tile in the grid opens it too, and goes back to the listing. A video tile opens nothing (trim, ticket 07, was dropped). The title counts photos only, in the listing's order ("Photo 2 of 3").
 - The geometry lives in the domain. `Orientation` is a turn plus a mirror, and maps the 8 EXIF tags. `CropEdit` holds the crop box over the photo as she sees it (upright from its EXIF), plus the presets, corner drags, moving the box, Rotate (a quarter turn anticlockwise, as the mockup's icon shows), Flip (left to right as she sees it) and Reset. `cut()` gives the box in the file's own pixels and the orientation to apply.
 - Saving (`app/editor/PhotoFiles.kt`) decodes the file's raw pixels, cuts the box out, then turns and mirrors it with one matrix and writes a JPEG at quality 95. The result has upright pixels and no EXIF, so nothing turns it twice. `Listings.replacePhoto` writes into a hidden `.editing-*.jpg` beside the original, then moves it over the original in one atomic step. listing.json doesn't change. If writing fails, the original is untouched and the snackbar says "Couldn't save that photo. Try again.".
 - Decisions:
