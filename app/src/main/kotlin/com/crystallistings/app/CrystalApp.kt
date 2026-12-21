@@ -52,6 +52,8 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                 onNewListing = { nav.navigate(NEW_LISTING) },
                 onOpenListing = { id -> nav.navigate("listing/$id") },
                 onOpenSettings = { nav.navigate(SETTINGS) },
+                search = viewModel.search,
+                onSearch = viewModel::search,
             )
         }
         composable(SETTINGS) {

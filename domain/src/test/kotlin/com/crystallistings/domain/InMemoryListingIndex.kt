@@ -10,6 +10,16 @@ class InMemoryListingIndex : ListingIndex {
 
     override fun all(): List<Listing> = byId.values.reversed()
 
+    override fun search(text: String): List<Listing> {
+        val wanted = words(text)
+        return all().filter { listing ->
+            val have = words("${listing.title} ${listing.description}")
+            wanted.all { word -> have.any { it.startsWith(word) } }
+        }
+    }
+
+    private fun words(text: String) = text.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+
     override fun replaceAll(listings: List<Listing>) {
         byId.clear()
         listings.forEach { put(it) }

@@ -8,10 +8,12 @@ import com.crystallistings.domain.Listing
 import com.crystallistings.domain.ListingStatus
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.math.BigDecimal
 import java.time.Instant
+import kotlin.system.measureTimeMillis
 
 /** Integration: the Room index against a real (in-memory) SQLite database. */
 @RunWith(AndroidJUnit4::class)
@@ -72,5 +74,99 @@ class RoomListingIndexTest {
         index.replaceAll(listOf(citrine))
 
         assertEquals(listOf(citrine), index.all())
+    }
+
+    private val pendant = Listing(
+        id = "e5f6",
+        title = "Silver pendant",
+        description = "Rose QUARTZ heart",
+        price = null,
+        createdAt = Instant.parse("2026-12-05T09:00:00Z"),
+        photos = emptyList(),
+        status = ListingStatus.Draft,
+    )
+
+    private fun found(text: String) = index.search(text).map { it.id }.toSet()
+
+    @Test
+    fun searchFindsAWordInTheTitleOrDescriptionWhateverItsCase() {
+        listOf(quartz, citrine, pendant).forEach(index::put)
+
+        assertEquals(setOf("a1b2", "e5f6"), found("Quartz"))
+        assertEquals(setOf("a1b2"), found("SILVER CHAIN"))
+    }
+
+    @Test
+    fun searchFindsAWordFromItsFirstLettersSoResultsComeWhileTyping() {
+        listOf(quartz, citrine, pendant).forEach(index::put)
+
+        assertEquals(setOf("a1b2", "e5f6"), found("qua"))
+    }
+
+    @Test
+    fun searchNeedsEveryWord() {
+        listOf(quartz, citrine, pendant).forEach(index::put)
+
+        assertEquals(setOf("e5f6"), found("rose quartz"))
+    }
+
+    @Test
+    fun searchWithNoWordsFindsEveryListing() {
+        listOf(quartz, citrine).forEach(index::put)
+
+        assertEquals(setOf("a1b2", "c3d4"), found(""))
+        assertEquals(setOf("a1b2", "c3d4"), found("  \"-* "))
+    }
+
+    @Test
+    fun punctuationAndSearchOperatorsAreTakenAsPlainWords() {
+        listOf(quartz, citrine, pendant).forEach(index::put)
+
+        assertEquals(setOf("a1b2"), found("\"quartz necklace"))
+        assertEquals(setOf("e5f6"), found("rose-quartz"))
+        assertEquals(emptySet<String>(), found("citrine OR quartz"))
+        assertEquals(emptySet<String>(), found("quartz NOT chain"))
+        assertEquals(setOf("c3d4"), found("citrine*"))
+        assertEquals(emptySet<String>(), found("title:quartz"))
+    }
+
+    @Test
+    fun searchFindsAChangedListingByItsNewWordsOnly() {
+        index.put(quartz)
+        index.put(quartz.copy(title = "Amethyst necklace", description = ""))
+
+        assertEquals(emptySet<String>(), found("quartz"))
+        assertEquals(setOf("a1b2"), found("amethyst"))
+    }
+
+    @Test
+    fun searchForgetsListingsTheIndexNoLongerHas() {
+        index.put(quartz)
+
+        index.replaceAll(listOf(citrine))
+
+        assertEquals(emptySet<String>(), found("quartz"))
+        assertEquals(setOf("c3d4"), found("citrine"))
+    }
+
+    @Test
+    fun searchStaysFastWithAThousandListings() {
+        val stones = listOf("Amethyst", "Citrine", "Labradorite", "Obsidian", "Rose quartz", "Fluorite", "Jade", "Tourmaline")
+        val shapes = listOf("necklace", "point", "tower", "palm stone", "cluster", "bracelet", "sphere")
+        index.replaceAll(
+            (0 until 1_000).map { n ->
+                quartz.copy(
+                    id = "id$n",
+                    title = "${stones[n % stones.size]} ${shapes[n % shapes.size]} $n",
+                    description = "Hand-picked ${stones[(n + 3) % stones.size].lowercase()} piece, lot $n, polished and cleaned",
+                )
+            },
+        )
+        index.search("quartz") // warm up
+
+        val slowest = (1..5).maxOf { measureTimeMillis { index.search("quartz") } }
+
+        assertEquals(250, index.search("quartz").size)
+        assertTrue("Slowest search took $slowest ms", slowest < 100)
     }
 }

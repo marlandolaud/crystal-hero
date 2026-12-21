@@ -7,7 +7,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,11 +19,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -30,6 +38,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import coil.compose.AsyncImage
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.crystallistings.domain.ListingSummary
 import com.crystallistings.domain.ListingsView
+import com.crystallistings.domain.Search
+import com.crystallistings.domain.StatusFilter
 import com.crystallistings.domain.Sending
 
 @Composable
@@ -45,6 +59,10 @@ fun ListingsScreen(
     onNewListing: () -> Unit,
     onOpenListing: (String) -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    /** The search bar's text and the chosen chip. */
+    search: Search = Search(),
+    /** She typed in the search bar or tapped a chip. */
+    onSearch: (Search) -> Unit = {},
 ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -77,11 +95,72 @@ fun ListingsScreen(
                     )
                 }
             }
+            // With no listings yet there is nothing to search.
+            if (view != ListingsView.Empty) SearchControls(search, onSearch)
             when (view) {
                 ListingsView.Empty -> EmptyListings()
                 is ListingsView.Showing -> ListingCards(view.listings, onOpenListing)
+                is ListingsView.NoMatches -> NoMatches(view.message)
             }
         }
+    }
+}
+
+private val FieldBorder = Color(0xFFE3E0EC)
+private val ChipText = Color(0xFF4A4658)
+
+@Composable
+private fun SearchControls(search: Search, onSearch: (Search) -> Unit) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    OutlinedTextField(
+        value = search.text,
+        onValueChange = { onSearch(search.copy(text = it)) },
+        modifier = Modifier
+            .padding(start = 20.dp, end = 20.dp, bottom = 12.dp)
+            .fillMaxWidth()
+            .semantics { contentDescription = "Search listings" },
+        placeholder = { Text("Search quartz, necklace, amethyst…") },
+        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+        singleLine = true,
+        shape = RoundedCornerShape(14.dp),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+        colors = OutlinedTextFieldDefaults.colors(
+            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+            focusedContainerColor = MaterialTheme.colorScheme.surface,
+            unfocusedBorderColor = FieldBorder,
+        ),
+    )
+    Row(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        StatusFilter.entries.forEach { filter ->
+            val chosen = filter == search.filter
+            FilterChip(
+                selected = chosen,
+                onClick = { onSearch(search.copy(filter = filter)) },
+                label = { Text(filter.label, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium) },
+                modifier = Modifier.height(36.dp),
+                shape = RoundedCornerShape(18.dp),
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    labelColor = ChipText,
+                    selectedContainerColor = MaterialTheme.colorScheme.onSurface,
+                    selectedLabelColor = MaterialTheme.colorScheme.surface,
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = chosen,
+                    borderColor = FieldBorder,
+                    selectedBorderWidth = 0.dp,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun NoMatches(message: String) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp), contentAlignment = Alignment.Center) {
+        Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
     }
 }
 

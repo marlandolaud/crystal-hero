@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -55,7 +56,7 @@ class ListingFlowTest {
         create("Quartz necklace", "Clear quartz point", "24.50")
 
         waitFor("Quartz necklace").assertIsDisplayed()
-        compose.onNodeWithText("On phone").assertIsDisplayed()
+        compose.onNode(hasText("On phone") and !isSelectable()).assertIsDisplayed()
         compose.onNodeWithText("0 photos", substring = true).assertIsDisplayed()
         val json = listingJsons().single()
         val year = LocalDate.now().year.toString()

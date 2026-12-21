@@ -1,0 +1,47 @@
+# Search and status filter: typing "quartz" finds every listing with that word, the chips narrow it,
+# and a search that finds nothing says so.
+appId: com.crystallistings.app
+---
+- launchApp:
+    clearState: true
+# Slow emulators sometimes show a system "isn't responding" dialog for another app
+# (often the launcher) over ours. Close it if it's there; it isn't part of this app.
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Close app"
+# Two listings with quartz in them (one only in its description) and one without.
+- tapOn: "New listing"
+- tapOn: "Title"
+- inputText: "Quartz necklace"
+- hideKeyboard
+- tapOn: "Save"
+- assertVisible: "Quartz necklace"
+- tapOn: "New listing"
+- tapOn: "Title"
+- inputText: "Citrine point"
+- hideKeyboard
+- tapOn: "Save"
+- assertVisible: "Citrine point"
+- tapOn: "New listing"
+- tapOn: "Title"
+- inputText: "Silver pendant"
+- tapOn: "Description"
+- inputText: "Rose quartz heart"
+- hideKeyboard
+- tapOn: "Save"
+- assertVisible: "Silver pendant"
+# Search.
+- tapOn: "Search quartz, necklace, amethyst…"
+- inputText: "quartz"
+- hideKeyboard
+- assertVisible: "Quartz necklace"
+- assertVisible: "Silver pendant"
+- assertNotVisible: "Citrine point"
+# Nothing here is on the share yet.
+- tapOn: "On share"
+- assertVisible: "No listings on the share match “quartz”"
+- tapOn: "On phone"
+- assertVisible: "Quartz necklace"
+- assertVisible: "Silver pendant"

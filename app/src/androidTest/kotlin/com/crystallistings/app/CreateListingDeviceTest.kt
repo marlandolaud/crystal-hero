@@ -2,6 +2,7 @@ package com.crystallistings.app
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -47,7 +48,7 @@ class CreateListingDeviceTest {
 
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Save")).fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("Quartz necklace").assertIsDisplayed()
-        compose.onNodeWithText("On phone").assertIsDisplayed()
+        compose.onNode(hasText("On phone") and !isSelectable()).assertIsDisplayed()
         compose.onNodeWithText("0 photos", substring = true).assertIsDisplayed()
         assertTrue(crystals.walk().any { it.name == "listing.json" })
     }

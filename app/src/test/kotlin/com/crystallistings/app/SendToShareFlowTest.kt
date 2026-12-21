@@ -5,11 +5,12 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -67,9 +68,11 @@ class SendToShareFlowTest {
 
     private fun <T> onWorkerThread(block: () -> T): T = Executors.newSingleThreadExecutor().submit(block).get()
 
+    /** Waits for [text] to show, and returns it; never a Listings filter chip, which may say On share too. */
     private fun waitFor(text: String): SemanticsNodeInteraction {
-        compose.waitUntil(5_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
-        return compose.onNodeWithText(text)
+        val shown = hasText(text) and !isSelectable()
+        compose.waitUntil(5_000) { compose.onAllNodes(shown).fetchSemanticsNodes().isNotEmpty() }
+        return compose.onNode(shown)
     }
 
     private fun work() = WorkManager.getInstance(app).getWorkInfosForUniqueWork("send-$id").get()

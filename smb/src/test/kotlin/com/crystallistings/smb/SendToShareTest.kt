@@ -213,6 +213,7 @@ class SendToShareTest {
             byId[listing.id] = listing
         }
         override fun all(): List<Listing> = byId.values.toList()
+        override fun search(text: String): List<Listing> = all() // Sending never searches.
         override fun replaceAll(listings: List<Listing>) {
             byId.clear()
             listings.forEach(::put)

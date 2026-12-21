@@ -32,7 +32,10 @@ class CrystalApplication : Application(), ImageLoaderFactory, Configuration.Prov
 
     /** Listings live in app-private storage (never the camera roll), indexed in Room. */
     val listings: Listings by lazy {
-        val db = Room.databaseBuilder(this, ListingDatabase::class.java, "listing-index.db").build()
+        val db = Room.databaseBuilder(this, ListingDatabase::class.java, "listing-index.db")
+            // The folders are the source of truth: an index from an older version is dropped, then rebuilt from them.
+            .fallbackToDestructiveMigration()
+            .build()
         Listings(
             root = File(filesDir, "Crystals"),
             index = RoomListingIndex(db.listings()),

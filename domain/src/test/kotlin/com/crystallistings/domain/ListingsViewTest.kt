@@ -11,6 +11,47 @@ class ListingsViewTest {
     }
 
     @Test
+    fun `a search that finds nothing says so plainly`() {
+        assertEquals(ListingsView.NoMatches("No listings match “quartz”"), listingsView(emptyList(), Search("  quartz ")))
+    }
+
+    @Test
+    fun `the chips read All, On phone and On share, in that order`() {
+        assertEquals(listOf("All", "On phone", "On share"), StatusFilter.entries.map { it.label })
+    }
+
+    @Test
+    fun `the no-matches message is the text the screen shows`() {
+        assertEquals("No listings match “zzz”", (listingsView(emptyList(), Search("zzz")) as ListingsView.NoMatches).message)
+    }
+
+    @Test
+    fun `a chip that finds nothing says where there are none`() {
+        assertEquals(ListingsView.NoMatches("No listings on the phone"), listingsView(emptyList(), Search(filter = StatusFilter.OnPhone)))
+        assertEquals(ListingsView.NoMatches("No listings on the share"), listingsView(emptyList(), Search(filter = StatusFilter.OnShare)))
+    }
+
+    @Test
+    fun `a search and a chip that find nothing say both`() {
+        assertEquals(
+            ListingsView.NoMatches("No listings on the share match “rose quartz”"),
+            listingsView(emptyList(), Search("rose quartz", StatusFilter.OnShare)),
+        )
+    }
+
+    @Test
+    fun `blank search text with All is no search, so nothing found means no listings yet`() {
+        assertEquals(ListingsView.Empty, listingsView(emptyList(), Search("   ")))
+    }
+
+    @Test
+    fun `listings found by a search are shown`() {
+        val found = listOf(ListingSummary("Quartz necklace"))
+
+        assertEquals(ListingsView.Showing(found), listingsView(found, Search("quartz", StatusFilter.OnPhone)))
+    }
+
+    @Test
     fun `listings are shown in the order given`() {
         val listings = listOf(ListingSummary("Quartz necklace"), ListingSummary("Citrine point"))
 

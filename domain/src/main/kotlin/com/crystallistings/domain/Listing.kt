@@ -31,5 +31,12 @@ enum class ListingStatus(val json: String, val label: String) {
 interface ListingIndex {
     fun put(listing: Listing)
     fun all(): List<Listing>
+
+    /**
+     * The listings with every word of [text] starting a word of their title or description, case ignored;
+     * every listing when [text] has no words.
+     */
+    fun search(text: String): List<Listing>
+
     fun replaceAll(listings: List<Listing>)
 }

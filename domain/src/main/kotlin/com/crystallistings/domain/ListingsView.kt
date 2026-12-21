@@ -22,10 +22,21 @@ sealed interface ListingsView {
 
     /** Show these listings, in this order. */
     data class Showing(val listings: List<ListingSummary>) : ListingsView
+
+    /** Her search or chip found nothing: show this [message] in place of the list. */
+    data class NoMatches(val message: String) : ListingsView
 }
 
-fun listingsView(listings: List<ListingSummary>): ListingsView =
-    if (listings.isEmpty()) ListingsView.Empty else ListingsView.Showing(listings)
+/** What the Listings screen shows of the [listings] that [search] found. */
+fun listingsView(listings: List<ListingSummary>, search: Search = Search()): ListingsView {
+    if (listings.isNotEmpty()) return ListingsView.Showing(listings)
+    val text = search.text.trim()
+    val where = search.filter.where
+    // Searching for nothing shows every listing, so none found means there are none yet.
+    if (text.isEmpty() && where == null) return ListingsView.Empty
+    val message = listOfNotNull("No listings", where, if (text.isEmpty()) null else "match “$text”").joinToString(" ")
+    return ListingsView.NoMatches(message)
+}
 
 /** How many photos and videos [names] holds, as the camera says it: "5 photos, 1 video", "1 photo". */
 fun mediaCount(names: List<String>): String {

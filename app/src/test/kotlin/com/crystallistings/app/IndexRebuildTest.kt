@@ -47,6 +47,32 @@ class IndexRebuildTest {
     }
 
     @Test
+    fun anIndexFromAnOlderVersionOfTheAppIsRebuiltFromTheFolders() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        // The index as version 1 of the app left it: no search table, and missing the listing below.
+        context.openOrCreateDatabase("listing-index.db", Context.MODE_PRIVATE, null).use { db ->
+            db.execSQL(
+                "CREATE TABLE listings (id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL, " +
+                    "price TEXT, createdAtEpochSecond INTEGER NOT NULL, photos TEXT NOT NULL, status TEXT NOT NULL)",
+            )
+            db.execSQL("CREATE TABLE room_master_table (id INTEGER PRIMARY KEY, identity_hash TEXT)")
+            db.execSQL("INSERT INTO room_master_table VALUES (42, 'version 1')")
+            db.version = 1
+        }
+        val folder = File(context.filesDir, "Crystals/2026/2026-12-18_amethyst-cluster_e5f6").apply { mkdirs() }
+        File(folder, "listing.json").writeText(
+            """
+            {"id": "e5f6", "title": "Amethyst cluster", "description": "", "price": null,
+             "createdAt": "2026-12-18T12:00:00Z", "photos": [], "status": "draft"}
+            """.trimIndent(),
+        )
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitUntil(5_000) { compose.onAllNodes(hasText("Amethyst cluster")).fetchSemanticsNodes().isNotEmpty() }
+        }
+    }
+
+    @Test
     fun anOpenedListingShowsItsOwnStatus() {
         val filesDir = ApplicationProvider.getApplicationContext<Context>().filesDir
         val folder = File(filesDir, "Crystals/2026/2026-12-15_rose-quartz-tower_r0s3").apply { mkdirs() }

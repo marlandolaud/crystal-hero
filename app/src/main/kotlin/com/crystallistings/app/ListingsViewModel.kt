@@ -1,6 +1,9 @@
 package com.crystallistings.app
 
 import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.crystallistings.app.camera.ListingCamera
@@ -15,6 +18,7 @@ import com.crystallistings.domain.ListingForm
 import com.crystallistings.domain.Listings
 import com.crystallistings.domain.ListingsView
 import com.crystallistings.domain.SaveResult
+import com.crystallistings.domain.Search
 import com.crystallistings.domain.Shot
 import com.crystallistings.domain.listingsView
 import com.crystallistings.domain.Sending
@@ -46,12 +50,26 @@ class ListingsViewModel(
     private val photoChanges = Mutex()
     private val _view = MutableStateFlow<ListingsView?>(null)
     private val _sending = MutableStateFlow(emptyMap<String, Sending>())
+    private val refreshes = Mutex()
 
     /** Listings queued or being sent to the share, by id. */
     val sending: StateFlow<Map<String, Sending>> = _sending
 
     /** What the Listings screen shows; null until the index has been read. */
     val view: StateFlow<ListingsView?> = _view
+
+    /**
+     * What she is searching for on the Listings screen. Compose state rather than a flow, so the search bar
+     * shows each letter as she types it.
+     */
+    var search: Search by mutableStateOf(Search())
+        private set
+
+    /** Shows the listings [search] finds. */
+    fun search(search: Search) {
+        this.search = search
+        viewModelScope.launch { refresh() }
+    }
 
     init {
         viewModelScope.launch {
@@ -231,7 +249,13 @@ class ListingsViewModel(
         return listing
     }
 
-    private suspend fun refresh() {
-        _view.value = listingsView(withSending(withContext(io) { listings.summaries() }, _sending.value))
+    /**
+     * Reads what Listings shows. One at a time, each with the search as it is when its turn comes, so the
+     * last to finish is always for the latest search, however fast she types.
+     */
+    private suspend fun refresh() = refreshes.withLock {
+        val current = search
+        val found = withContext(io) { listings.summaries(current) }
+        _view.value = listingsView(withSending(found, _sending.value), current)
     }
 }
