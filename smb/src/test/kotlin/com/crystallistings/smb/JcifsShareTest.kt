@@ -2,9 +2,11 @@ package com.crystallistings.smb
 
 import com.crystallistings.domain.ConnectionResult
 import com.crystallistings.domain.SambaSettings
+import com.crystallistings.domain.ShareRefused
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.testcontainers.containers.GenericContainer
 import org.testcontainers.containers.wait.strategy.Wait
 import org.testcontainers.junit.jupiter.Container
@@ -78,6 +80,15 @@ class JcifsShareTest {
             ConnectionResult.NotAllowed,
             share.test(settings().copy(username = "visitor", password = "guestpass")),
         )
+    }
+
+    @Test
+    fun `sending as a user who isn't allowed on the share is refused, saying so`() {
+        val files = share.files(settings().copy(username = "visitor", password = "guestpass"))
+
+        val refused = assertThrows<ShareRefused> { files.makeFolders("2026") }
+
+        assertEquals("This username isn't allowed on that share", refused.reason)
     }
 
     @Test

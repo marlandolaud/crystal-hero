@@ -15,6 +15,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.Configuration
 import androidx.work.NetworkType
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
@@ -221,6 +222,83 @@ class SendToShareFlowTest {
             waitFor("On share")
             val json = remote.files.getValue("${app.listings.folderPath(id)}/listing.json").decodeToString()
             assertTrue(json, "Clear quartz point" in json)
+        }
+    }
+
+    @Test
+    fun aRefusedLoginStopsAtOnceAndSaysWhy() {
+        remote.refused = true
+        ActivityScenario.launch(MainActivity::class.java).use {
+            sendToShare()
+            connect()
+
+            waitFor("Couldn't send: Wrong username or password").assertIsDisplayed()
+            assertEquals(WorkInfo.State.FAILED, work().single().state)
+            assertEquals(1, work().single().runAttemptCount)
+        }
+    }
+
+    @Test
+    fun aShareThatKeepsCuttingFilesShortStopsAfterThreeTries() {
+        remote.truncating = true
+        ActivityScenario.launch(MainActivity::class.java).use {
+            sendToShare()
+            connect()
+            repeat(2) {
+                waitFor("Waiting for home Wi-Fi")
+                network().setInitialDelayMet(work().single().id)
+                connect()
+            }
+
+            waitFor("Couldn't send: 01.jpg is 3 bytes on the share, not 7").assertIsDisplayed()
+            assertEquals(WorkInfo.State.FAILED, work().single().state)
+        }
+    }
+
+    /** Lets the retry's wait pass and the network constraint be met, so it tries again; returns once it has. */
+    private fun retry() {
+        network().setInitialDelayMet(work().single().id)
+        connect()
+        settle()
+    }
+
+    /** Waits for the try under way, if any, to finish. */
+    private fun settle() = compose.waitUntil(5_000) { work().single().state != WorkInfo.State.RUNNING }
+
+    @Test
+    fun timeSpentWaitingForTheServerDoesntUseUpItsTries() {
+        remote.unreachable = true
+        ActivityScenario.launch(MainActivity::class.java).use {
+            sendToShare()
+            connect()
+            settle()
+            repeat(2) { retry() }
+            remote.unreachable = false
+            remote.truncating = true
+
+            repeat(2) {
+                retry()
+                assertEquals(WorkInfo.State.ENQUEUED, work().single().state)
+            }
+            retry()
+
+            waitFor("Couldn't send: 01.jpg is 3 bytes on the share, not 7").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun afterItCouldntBeSentSheCanSendItAgain() {
+        remote.refused = true
+        ActivityScenario.launch(MainActivity::class.java).use {
+            sendToShare()
+            connect()
+            waitFor("Couldn't send: Wrong username or password")
+
+            remote.refused = false
+            sendToShare()
+            connect()
+
+            waitFor("On share").assertIsDisplayed()
         }
     }
 }

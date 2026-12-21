@@ -4,6 +4,7 @@ import com.crystallistings.domain.ConnectionResult
 import com.crystallistings.domain.RemoteFiles
 import com.crystallistings.domain.SambaSettings
 import com.crystallistings.domain.SambaShare
+import com.crystallistings.domain.ShareRefused
 import com.crystallistings.domain.ShareUnreachable
 import jcifs.CIFSContext
 import jcifs.config.PropertyConfiguration
@@ -28,8 +29,7 @@ class JcifsShare : SambaShare {
         val found = SmbFile(folderUrl(settings), context(settings)).use { it.exists() }
         if (found) ConnectionResult.Connected else ConnectionResult.FolderNotFound
     } catch (e: SmbAuthException) {
-        // Logged in, but turned away at the share; anything else is the login itself failing.
-        if (e.ntStatus == NtStatus.NT_STATUS_ACCESS_DENIED) ConnectionResult.NotAllowed else ConnectionResult.WrongPassword
+        refusal(e)
     } catch (e: SmbException) {
         resultOf(e)
     }
@@ -62,9 +62,14 @@ class JcifsShare : SambaShare {
 
         override fun delete(path: String) = on(path) { if (it.exists()) it.delete() }
 
-        /** Runs [action] on the file at [path]; a server that can't be reached throws [ShareUnreachable]. */
+        /**
+         * Runs [action] on the file at [path]; a server that can't be reached throws [ShareUnreachable], and one
+         * that turns the login away throws [ShareRefused].
+         */
         private fun <T> on(path: String, action: (SmbFile) -> T): T = try {
             SmbFile(folder + path, context).use(action)
+        } catch (e: SmbAuthException) {
+            throw ShareRefused(refusal(e).message, e)
         } catch (e: SmbException) {
             throw if (e.unreachable()) ShareUnreachable(e.message, e) else e
         }
@@ -95,6 +100,10 @@ class JcifsShare : SambaShare {
         const val TIMEOUT_MILLIS = "10000"
     }
 }
+
+/** Why the server turned the login away: logged in but not let into the share, or the login itself failing. */
+private fun refusal(e: SmbAuthException): ConnectionResult =
+    if (e.ntStatus == NtStatus.NT_STATUS_ACCESS_DENIED) ConnectionResult.NotAllowed else ConnectionResult.WrongPassword
 
 /** Whether this failure is the server not being reached at all, rather than it saying no. */
 private fun Throwable.unreachable(): Boolean = generateSequence(this) { it.cause }.any {

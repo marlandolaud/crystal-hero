@@ -33,6 +33,9 @@ class ShareUnreachable(message: String?, cause: Throwable? = null) : IOException
 /** A file on the share isn't the size it is on the phone, so it can't be trusted. */
 class UploadCheckFailed(message: String) : IOException(message)
 
+/** The server turned the login away; [reason] says why in plain words, e.g. "Wrong username or password". */
+class ShareRefused(val reason: String, cause: Throwable? = null) : IOException(reason, cause)
+
 /** Sends listings from the phone to the share, one folder each under its year. */
 class ShareUpload(private val listings: Listings, private val clock: Clock) {
 

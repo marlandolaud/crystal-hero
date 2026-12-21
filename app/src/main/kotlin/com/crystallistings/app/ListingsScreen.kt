@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.crystallistings.domain.ListingSummary
 import com.crystallistings.domain.ListingsView
+import com.crystallistings.domain.Sending
 
 @Composable
 fun ListingsScreen(
@@ -149,9 +150,11 @@ private fun Cover(listing: ListingSummary) {
     }
 }
 
-// Status colours from docs/mockups.
-private fun statusColor(status: String) = when (status) {
-    "On share" -> Color(0xFF1F7A4D)
+// Status colours from docs/mockups; the mockups have no failed state, so Couldn't send takes Material's error red.
+private fun statusColor(status: String) = when {
+    status == "On share" -> Color(0xFF1F7A4D)
+    status == Sending.Waiting.label || status.startsWith("Uploading ") -> Color(0xFF2F5FB3)
+    status.startsWith("Couldn't send") -> Color(0xFFB3261E)
     else -> Color(0xFFB4530A)
 }
 

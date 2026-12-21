@@ -19,6 +19,7 @@ import com.crystallistings.domain.ListingForm
 import com.crystallistings.domain.ListingStatus
 import com.crystallistings.domain.ListingsView
 import com.crystallistings.domain.SaveResult
+import com.crystallistings.domain.Sending
 import com.crystallistings.domain.moved
 import com.crystallistings.app.camera.CameraRoute
 import com.crystallistings.app.editor.EditorRoute
@@ -105,8 +106,11 @@ fun CrystalApp(viewModel: ListingsViewModel) {
             }
             val sending by viewModel.sending.collectAsState()
             listing?.let {
-                // Uploading or waiting for the share while it is being sent.
+                // Uploading, waiting for the share, or couldn't be sent.
                 val inFlight = sending[id]
+                // Only from the phone, and only once: not while it is being sent or once it is on the share.
+                // Again, though, if it couldn't be sent.
+                val sendable = it.status == ListingStatus.Draft && (inFlight == null || inFlight is Sending.Failed)
                 ListingFormRoute(
                     viewModel,
                     id,
@@ -127,8 +131,7 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                         }
                     },
                     onOpenPhoto = { file -> nav.navigate("listing/$id/photo/${file.name}") },
-                    // Only from the phone, and only once: not while it is being sent or once it is on the share.
-                    onSendToShare = if (it.status != ListingStatus.Draft || inFlight != null) null else { _ ->
+                    onSendToShare = if (!sendable) null else { _ ->
                         val queued = viewModel.sendToShare(id)
                         // Not waited on: the snackbar stays up until it times out, and Save must work meanwhile.
                         if (queued) nav.popBackStack() else scope.launch { snackbar.showSnackbar("Set up the share in Settings first") }

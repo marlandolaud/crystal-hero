@@ -19,6 +19,6 @@ Spec: `docs/spec.md` · Mockups: `docs/mockups/`
 **Notes (2026-12-20):**
 
 - Upload only on home Wi-Fi is already honoured here: the job needs an unmetered network when it is on, any network when it is off. Ticket 10's check for it can build on this.
-- Any failed attempt (server unreachable, wrong password, a size mismatch) is retried, and the listing shows Waiting for home Wi-Fi while it waits. A distinct "Couldn't send: …" state for errors that waiting won't fix is not built yet.
+- Any failed attempt (server unreachable, wrong password, a size mismatch) is retried, and the listing shows Waiting for home Wi-Fi while it waits. Ticket 21 adds a "Couldn't send: …" state for errors that waiting won't fix.
 - Retries back off linearly from 2 minutes, so after a long time away from home the next try can be a while off.
 - No Maestro flow: Send to share is covered by Robolectric flow tests, the device test `SendToShareDeviceTest`, and the smb integration tests against Docker Samba.

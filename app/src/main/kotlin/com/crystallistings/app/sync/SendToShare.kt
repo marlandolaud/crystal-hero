@@ -14,7 +14,10 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.crystallistings.app.CrystalApplication
 import com.crystallistings.app.settings.SettingsStore
+import com.crystallistings.domain.AfterFailure
 import com.crystallistings.domain.Sending
+import com.crystallistings.domain.ShareUnreachable
+import com.crystallistings.domain.afterFailedSend
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -28,6 +31,8 @@ private const val LISTING = "listing:"
 private const val ID = "id"
 private const val DONE = "done"
 private const val TOTAL = "total"
+private const val REASON = "reason"
+private const val TRIES = "send-tries"
 
 /** Retried every few minutes, so a listing waiting for the server goes soon after it can be reached. */
 private const val RETRY_MINUTES = 2L
@@ -37,8 +42,8 @@ class SendToShare(private val work: WorkManager, private val settings: () -> Set
 
     /**
      * Queues listing [id], [total] photos and videos, to be sent once the phone has a network (only Wi-Fi with
-     * Upload only on home Wi-Fi on). Sending one already queued does nothing. Returns false, queuing nothing,
-     * if the share isn't set up in Settings.
+     * Upload only on home Wi-Fi on). Sending one already queued does nothing; one that couldn't be sent is sent
+     * afresh. Returns false, queuing nothing, if the share isn't set up in Settings.
      */
     fun send(id: String, total: Int): Boolean {
         val current = settings()
@@ -56,7 +61,7 @@ class SendToShare(private val work: WorkManager, private val settings: () -> Set
         return true
     }
 
-    /** Listings queued or being sent, by id, and how far along each is. */
+    /** Listings queued, being sent or that couldn't be sent, by id, and how far along each is. */
     val sending: Flow<Map<String, Sending>> = work.getWorkInfosByTagFlow(SENDING).map { infos ->
         infos.mapNotNull { info -> sendingOf(info)?.let { listingOf(info) to it } }.toMap()
     }
@@ -66,11 +71,15 @@ class SendToShare(private val work: WorkManager, private val settings: () -> Set
     private fun sendingOf(info: WorkInfo): Sending? = when (info.state) {
         WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> Sending.Waiting
         WorkInfo.State.RUNNING -> Sending.Uploading(info.progress.getInt(DONE, 0), info.progress.getInt(TOTAL, 0))
+        WorkInfo.State.FAILED -> Sending.Failed(info.outputData.getString(REASON))
         else -> null
     }
 }
 
-/** Sends one listing to the share; any failure is tried again later. */
+/**
+ * Sends one listing to the share. A failure is tried again later, unless waiting won't fix it: then it stops,
+ * with the reason in its output.
+ */
 class SendToShareWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
@@ -84,12 +93,34 @@ class SendToShareWorker(context: Context, params: WorkerParameters) : CoroutineW
                     setProgressAsync(workDataOf(DONE to done, TOTAL to total))
                 }
             }
+            forgetTries()
             Result.success()
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            Log.w(TAG, "Couldn't send listing $id; will try again", e)
-            Result.retry()
+            // WorkManager's runAttemptCount counts the waits for the server too, so the tries are kept here.
+            val tries = triesSoFar() + if (e is ShareUnreachable) 0 else 1
+            when (val next = afterFailedSend(e, tries)) {
+                AfterFailure.Retry -> {
+                    Log.w(TAG, "Couldn't send listing $id; will try again", e)
+                    keepTries(tries)
+                    Result.retry()
+                }
+                is AfterFailure.Stop -> {
+                    Log.w(TAG, "Couldn't send listing $id; giving up", e)
+                    forgetTries()
+                    Result.failure(workDataOf(REASON to next.reason))
+                }
+            }
         }
     }
+
+    /** Failed tries of this send, by its work id, so a send she starts again begins with none. */
+    private val triesKept get() = applicationContext.getSharedPreferences(TRIES, Context.MODE_PRIVATE)
+
+    private fun triesSoFar() = triesKept.getInt(id.toString(), 0)
+
+    private fun keepTries(count: Int) = triesKept.edit().putInt(id.toString(), count).apply()
+
+    private fun forgetTries() = triesKept.edit().remove(id.toString()).apply()
 }

@@ -7,6 +7,7 @@ import com.crystallistings.domain.ListingStatus
 import com.crystallistings.domain.Listings
 import com.crystallistings.domain.RemoteFiles
 import com.crystallistings.domain.SambaSettings
+import com.crystallistings.domain.ShareRefused
 import com.crystallistings.domain.ShareUnreachable
 import com.crystallistings.domain.ShareUpload
 import com.crystallistings.domain.UploadCheckFailed
@@ -152,6 +153,14 @@ class SendToShareTest {
 
         assertThrows<ShareUnreachable> { send(share.files(settings().copy(server = "127.0.0.1:$unused"))) }
 
+        assertEquals(ListingStatus.Draft, listings.get("a1b2")!!.status)
+    }
+
+    @Test
+    fun `a wrong password is reported as the login being refused`() {
+        val refused = assertThrows<ShareRefused> { send(share.files(settings().copy(password = "wrong"))) }
+
+        assertEquals("Wrong username or password", refused.reason)
         assertEquals(ListingStatus.Draft, listings.get("a1b2")!!.status)
     }
 

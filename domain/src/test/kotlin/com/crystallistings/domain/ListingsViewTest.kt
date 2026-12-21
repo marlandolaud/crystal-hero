@@ -34,4 +34,18 @@ class ListingsViewTest {
 
         assertEquals("Waiting for home Wi-Fi", shown.single().status)
     }
+
+    @Test
+    fun `a listing that couldn't be sent says why`() {
+        val failed = Sending.Failed("Wrong username or password")
+
+        val shown = withSending(listOf(ListingSummary("Quartz necklace", id = "a1b2")), mapOf("a1b2" to failed))
+
+        assertEquals("Couldn't send: Wrong username or password", shown.single().status)
+    }
+
+    @Test
+    fun `a listing that couldn't be sent for no known reason just says so`() {
+        assertEquals("Couldn't send", Sending.Failed(null).label)
+    }
 }

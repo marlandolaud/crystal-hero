@@ -52,6 +52,10 @@ sealed class Sending(val label: String) {
 
     /** [done] of the listing's [total] photos and videos are on the share. */
     data class Uploading(val done: Int, val total: Int) : Sending("Uploading $done of $total")
+
+    /** It stopped, for a [reason] waiting won't fix; she can send it again once she has. */
+    data class Failed(val reason: String?) :
+        Sending(if (reason == null) "Couldn't send" else "Couldn't send: $reason")
 }
 
 /** [listings] with those being sent, by id in [sending], showing how far along they are instead of their status. */
