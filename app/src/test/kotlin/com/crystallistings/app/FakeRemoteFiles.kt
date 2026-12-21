@@ -73,4 +73,11 @@ class FakeRemoteFiles : RemoteFiles {
         reach()
         files.remove(path)
     }
+
+    override fun folders(path: String): List<String> {
+        reach()
+        val prefix = if (path.isEmpty()) "" else "$path/"
+        val below = files.keys.filter { it.startsWith(prefix) }.map { it.removePrefix(prefix) }
+        return below.filter { '/' in it }.map { it.substringBefore('/') }.distinct()
+    }
 }

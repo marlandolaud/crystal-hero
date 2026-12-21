@@ -68,6 +68,12 @@ class JcifsShare : SambaShare {
 
         override fun delete(path: String) = on(path) { if (it.exists()) it.delete() }
 
+        override fun folders(path: String): List<String> = on(if (path.isEmpty()) "" else "$path/") { folder ->
+            if (!folder.exists()) return@on emptyList()
+            // A folder's name comes with a trailing slash (2026/).
+            folder.listFiles().mapNotNull { child -> child.use { if (it.isDirectory) it.name.trimEnd('/') else null } }
+        }
+
         /**
          * Runs [action] on the file at [path]; a server that can't be reached throws [ShareUnreachable], and one
          * that turns the login away throws [ShareRefused].

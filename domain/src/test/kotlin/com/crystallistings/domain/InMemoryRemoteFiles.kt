@@ -75,4 +75,11 @@ class InMemoryRemoteFiles : RemoteFiles {
         call("delete $path")
         files.remove(path)
     }
+
+    override fun folders(path: String): List<String> {
+        call("folders $path")
+        val prefix = if (path.isEmpty()) "" else "$path/"
+        val below = (files.keys + folders).filter { it.startsWith(prefix) }.map { it.removePrefix(prefix) }
+        return below.filter { '/' in it }.map { it.substringBefore('/') }.distinct()
+    }
 }

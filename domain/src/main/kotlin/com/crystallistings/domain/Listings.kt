@@ -215,17 +215,7 @@ class Listings(
         val listing = readListing(folder)
         check(listing.status == ListingStatus.Uploaded) { "Listing $id isn't on the share yet" }
         val files = listing.photos.map { File(folder, it) }.filter { it.isFile }
-        val thumbs = File(folder, THUMBS).apply { mkdirs() }
-        for (file in files) {
-            val into = File(thumbs, thumbnailName(file.name))
-            val made = File(thumbs, ".making-${into.name}")
-            try {
-                thumbnail(file, made)
-                Files.move(made.toPath(), into.toPath(), StandardCopyOption.REPLACE_EXISTING)
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                made.delete()
-            }
-        }
+        files.forEach { makeThumbnail(folder, it, thumbnail) }
         files.forEach { it.delete() }
         return listing
     }
@@ -264,12 +254,62 @@ class Listings(
         return readListing(folder).photos.map { preview(folder, it) }
     }
 
+    /**
+     * Makes [file]'s thumbnail in [folder]'s thumbnails with [thumbnail], into a hidden file moved into place once
+     * made. A thumbnail that can't be made is skipped.
+     */
+    private fun makeThumbnail(folder: File, file: File, thumbnail: (source: File, into: File) -> Unit) {
+        val thumbs = File(folder, THUMBS).apply { mkdirs() }
+        val into = File(thumbs, thumbnailName(file.name))
+        val made = File(thumbs, ".making-${into.name}")
+        try {
+            thumbnail(file, made)
+            Files.move(made.toPath(), into.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            made.delete()
+        }
+    }
+
     /** What to show for the file [name] in [folder]: the file while it is there, otherwise its thumbnail. */
     private fun preview(folder: File, name: String): File =
         File(folder, name).takeIf { it.isFile } ?: File(File(folder, THUMBS), thumbnailName(name))
 
     /** Where listing [id]'s folder sits under the root, e.g. 2026/2026-12-20_quartz-necklace_a1b2. */
     fun folderPath(id: String): String = existingFolder(id).relativeTo(root).invariantSeparatorsPath
+
+    /**
+     * Puts [listing], read from the share, back on the phone in the folder at [path] under the root (the same
+     * place it has on the share), with none of its full-size files: [fetch] writes each of them (by name) into the
+     * file it is given, just long enough for [thumbnail] to make its thumbnail; one it writes nothing for has none.
+     */
+    fun restore(
+        path: String,
+        listing: Listing,
+        fetch: (name: String, into: File) -> Unit,
+        thumbnail: (source: File, into: File) -> Unit,
+    ) {
+        val folder = File(root, path)
+        // Made under a hidden name, so a listing whose files stop coming down partway is never taken for one.
+        val coming = File(folder.parentFile, ".restoring-${folder.name}")
+        coming.deleteRecursively()
+        coming.mkdirs()
+        try {
+            for (name in listing.photos) {
+                val fetched = File(coming, name)
+                try {
+                    fetch(name, fetched)
+                    if (fetched.isFile) makeThumbnail(coming, fetched, thumbnail)
+                } finally {
+                    fetched.delete()
+                }
+            }
+            File(coming, LISTING_JSON).writeText(ListingJson.encode(listing))
+            Files.move(coming.toPath(), folder.toPath(), StandardCopyOption.ATOMIC_MOVE)
+        } finally {
+            coming.deleteRecursively()
+        }
+        index.put(listing)
+    }
 
     /** Replaces the index with the listings in the folders on the phone. */
     fun rebuildIndex() {
@@ -322,7 +362,9 @@ class Listings(
 
     /** Every listing folder on the phone: <root>/<year>/<folder>. */
     private fun listingFolders(): List<File> =
-        root.listFiles().orEmpty().flatMap { year -> year.listFiles().orEmpty().filter { it.isDirectory } }
+        root.listFiles().orEmpty().flatMap { year ->
+            year.listFiles().orEmpty().filter { it.isDirectory && !it.name.startsWith(".") }
+        }
 }
 
 /**

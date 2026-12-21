@@ -26,6 +26,8 @@ import com.crystallistings.app.camera.CameraRoute
 import com.crystallistings.app.editor.EditorRoute
 import com.crystallistings.app.settings.SettingsScreen
 import com.crystallistings.app.settings.SettingsViewModel
+import com.crystallistings.app.editor.writeThumbnail
+import com.crystallistings.domain.ShareRebuild
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.platform.LocalContext
 import java.io.File
@@ -59,7 +61,16 @@ fun CrystalApp(viewModel: ListingsViewModel) {
         }
         composable(SETTINGS) {
             val app = LocalContext.current.applicationContext as CrystalApplication
-            val settings = viewModel { SettingsViewModel(app.settings, app.sambaShare) }
+            val settings = viewModel {
+                SettingsViewModel(
+                    app.settings,
+                    app.sambaShare,
+                    rebuildFromShare = { progress ->
+                        app.shareFiles()?.let { ShareRebuild(app.listings).rebuild(it, ::writeThumbnail, progress) }
+                    },
+                    onRebuilt = viewModel::reload,
+                )
+            }
             SettingsRoute(settings, onBack = { nav.popBackStack() })
         }
         composable(NEW_LISTING) {
@@ -318,6 +329,7 @@ private fun SettingsRoute(viewModel: SettingsViewModel, onBack: () -> Unit) {
     val removeAfterUpload by viewModel.removeAfterUpload.collectAsState()
     val homeWifiOnly by viewModel.homeWifiOnly.collectAsState()
     val status by viewModel.status.collectAsState()
+    val rebuild by viewModel.rebuild.collectAsState()
     SettingsScreen(
         samba = samba,
         removeAfterUpload = removeAfterUpload,
@@ -328,5 +340,7 @@ private fun SettingsRoute(viewModel: SettingsViewModel, onBack: () -> Unit) {
         onHomeWifiOnlyChange = viewModel::changeHomeWifiOnly,
         onTestConnection = viewModel::testConnection,
         onBack = onBack,
+        rebuild = rebuild,
+        onRebuild = viewModel::rebuildFromShare,
     )
 }

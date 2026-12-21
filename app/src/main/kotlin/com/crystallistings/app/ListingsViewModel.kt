@@ -71,6 +71,11 @@ class ListingsViewModel(
     var search: Search by mutableStateOf(Search())
         private set
 
+    /** Reads the listings again, e.g. once Rebuild from share has added some. */
+    fun reload() {
+        viewModelScope.launch { refresh() }
+    }
+
     /** Shows the listings [search] finds. */
     fun search(search: Search) {
         this.search = search

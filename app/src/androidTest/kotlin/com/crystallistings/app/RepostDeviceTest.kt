@@ -21,7 +21,6 @@ import androidx.work.WorkManager
 import com.crystallistings.app.editor.writeThumbnail
 import com.crystallistings.app.settings.encryptedPrefs
 import com.crystallistings.domain.ListingForm
-import com.crystallistings.domain.RemoteFiles
 import com.crystallistings.domain.SambaSettings
 import com.crystallistings.domain.SaveResult
 import com.crystallistings.domain.Shot
@@ -34,9 +33,6 @@ import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.InputStream
-import java.io.OutputStream
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * UI test on a device or emulator: a listing whose photo and video have left the phone (real thumbnails left in
@@ -114,28 +110,5 @@ class RepostDeviceTest {
         val shared = uris.map { uri -> app.contentResolver.openInputStream(uri)!!.use { it.readBytes() } }
         assertArrayEquals(photoBytes, shared[0])
         assertArrayEquals(videoBytes, shared[1])
-    }
-
-    /** The share, kept in memory. */
-    private class MemoryShare : RemoteFiles {
-        private val files = ConcurrentHashMap<String, ByteArray>()
-
-        override fun makeFolders(path: String) = Unit
-
-        override fun write(path: String, from: InputStream) {
-            files[path] = from.readBytes()
-        }
-
-        override fun read(path: String, into: OutputStream) = into.write(checkNotNull(files[path]) { "No file $path" })
-
-        override fun size(path: String): Long? = files[path]?.size?.toLong()
-
-        override fun rename(from: String, to: String) {
-            files[to] = checkNotNull(files.remove(from))
-        }
-
-        override fun delete(path: String) {
-            files.remove(path)
-        }
     }
 }

@@ -65,6 +65,8 @@ fun SettingsScreen(
     onHomeWifiOnlyChange: (Boolean) -> Unit,
     onTestConnection: () -> Unit,
     onBack: () -> Unit,
+    rebuild: RebuildStatus? = null,
+    onRebuild: () -> Unit = {},
 ) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(
@@ -115,6 +117,24 @@ fun SettingsScreen(
                         homeWifiOnly,
                         onHomeWifiOnlyChange,
                     )
+                }
+                Section("New phone") {
+                    Text(
+                        "Brings back the listings already on the share, with thumbnails. Folders that never finished sending are skipped.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 18.sp,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { rebuild?.let { RebuildLine(it) } }
+                        OutlinedButton(
+                            onClick = onRebuild,
+                            enabled = rebuild !is RebuildStatus.Rebuilding,
+                            shape = RoundedCornerShape(12.dp),
+                        ) {
+                            Text("Rebuild from share", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
         }
@@ -167,6 +187,23 @@ private fun StatusLine(status: ConnectionStatus) {
         is ConnectionStatus.Tested ->
             status.result.message to if (status.result.connected) ConnectedGreen else ProblemRed
     }
+    DotLine(text, color)
+}
+
+@Composable
+private fun RebuildLine(status: RebuildStatus) {
+    val (text, color) = when (status) {
+        is RebuildStatus.Rebuilding ->
+            (if (status.total == 0) "Looking on the share…" else "Rebuilding · ${status.done} of ${status.total}") to
+                MaterialTheme.colorScheme.onSurfaceVariant
+        is RebuildStatus.Finished -> status.message to if (status.failed) ProblemRed else ConnectedGreen
+    }
+    DotLine(text, color)
+}
+
+/** A coloured dot, then [text] in the same colour. */
+@Composable
+private fun DotLine(text: String, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 12.dp)) {
         Box(Modifier.size(8.dp).background(color, CircleShape))
         Text(

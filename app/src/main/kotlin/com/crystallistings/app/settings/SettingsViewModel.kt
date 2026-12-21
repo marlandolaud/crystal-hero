@@ -3,9 +3,13 @@ package com.crystallistings.app.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.crystallistings.domain.ConnectionResult
+import com.crystallistings.domain.RebuildResult
 import com.crystallistings.domain.SambaSettings
 import com.crystallistings.domain.SambaShare
 import com.crystallistings.domain.checkConnection
+import com.crystallistings.domain.rebuildMessage
+import com.crystallistings.domain.whyNoRebuild
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -20,11 +24,27 @@ sealed interface ConnectionStatus {
     data class Tested(val result: ConnectionResult) : ConnectionStatus
 }
 
+/** Where Rebuild from share is: bringing listings back ([done] of the share's [total] folders), or finished. */
+sealed interface RebuildStatus {
+    /** A [total] of 0 means the share's folders are still being looked through. */
+    data class Rebuilding(val done: Int, val total: Int) : RebuildStatus
+
+    /** Finished with [message] to show; [failed] if nothing could be done (try again). */
+    data class Finished(val message: String, val failed: Boolean) : RebuildStatus
+}
+
 /** The Settings screen: saves each change as she makes it, and tries the share (off the main thread) on request. */
 class SettingsViewModel(
     private val store: SettingsStore,
     private val share: SambaShare,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /**
+     * Brings the listings on the share back to the phone, telling the callback how far it has got (blocks); null
+     * if the share isn't set up.
+     */
+    private val rebuildFromShare: (onProgress: (done: Int, total: Int) -> Unit) -> RebuildResult? = { null },
+    /** Hears that Rebuild from share has finished, so the listings can be shown again. */
+    private val onRebuilt: () -> Unit = {},
 ) : ViewModel() {
     private val _samba = MutableStateFlow(store.samba)
     val samba: StateFlow<SambaSettings> = _samba
@@ -66,6 +86,38 @@ class SettingsViewModel(
         _status.value = ConnectionStatus.Testing
         running = viewModelScope.launch {
             _status.value = ConnectionStatus.Tested(withContext(io) { checkConnection(settings, share) })
+        }
+    }
+
+    private val _rebuild = MutableStateFlow<RebuildStatus?>(null)
+
+    /** Where Rebuild from share is; null until she taps it. */
+    val rebuild: StateFlow<RebuildStatus?> = _rebuild
+
+    /**
+     * Brings the listings on the share back to the phone, off the main thread, unless already doing so; then lets
+     * the listings be shown again, whether it worked or not.
+     */
+    fun rebuildFromShare() {
+        if (_rebuild.value is RebuildStatus.Rebuilding) return
+        _rebuild.value = RebuildStatus.Rebuilding(0, 0)
+        viewModelScope.launch {
+            _rebuild.value = try {
+                val result = withContext(io) {
+                    rebuildFromShare { done, total -> _rebuild.value = RebuildStatus.Rebuilding(done, total) }
+                }
+                if (result == null) {
+                    RebuildStatus.Finished("Enter the server and share first", failed = true)
+                } else {
+                    RebuildStatus.Finished(rebuildMessage(result), failed = false)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                RebuildStatus.Finished(whyNoRebuild(e), failed = true)
+            } finally {
+                onRebuilt()
+            }
         }
     }
 }

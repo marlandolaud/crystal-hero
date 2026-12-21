@@ -29,6 +29,9 @@ interface RemoteFiles {
 
     /** Deletes the file at [path], if there is one. */
     fun delete(path: String)
+
+    /** The names of the folders in the folder at [path] ("" for the top); none if there is no such folder. */
+    fun folders(path: String): List<String>
 }
 
 /** The server couldn't be reached: not on the home network, or it is off. */

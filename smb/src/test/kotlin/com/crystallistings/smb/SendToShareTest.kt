@@ -7,7 +7,9 @@ import com.crystallistings.domain.ListingStatus
 import com.crystallistings.domain.Listings
 import com.crystallistings.domain.RemoteFiles
 import com.crystallistings.domain.SambaSettings
+import com.crystallistings.domain.RebuildResult
 import com.crystallistings.domain.ShareDownload
+import com.crystallistings.domain.ShareRebuild
 import com.crystallistings.domain.ShareRefused
 import com.crystallistings.domain.ShareUnreachable
 import com.crystallistings.domain.ShareUpload
@@ -234,6 +236,37 @@ class SendToShareTest {
         }
 
         assertEquals(listOf("01.jpg", "02.jpg"), listings.missingFromPhone("a1b2"))
+    }
+
+    @Test
+    fun `the folders in a folder are listed, without its files, and none for a folder that isn't there`() {
+        val files = share.files(settings())
+        files.makeFolders("2026/2026-12-20_quartz-necklace_a1b2")
+        files.makeFolders("2025/2025-11-02_rose-quartz_r0s3")
+        files.write("notes.txt", "not a folder".byteInputStream())
+
+        assertEquals(listOf("2025", "2026"), files.folders("").sorted())
+        assertEquals(listOf("2026-12-20_quartz-necklace_a1b2"), files.folders("2026"))
+        assertEquals(emptyList<String>(), files.folders("1999"))
+    }
+
+    @Test
+    fun `a new phone gets the listing back from the share, with thumbnails and no full-size files`() {
+        send()
+        val newPhone = Listings(File(phone, "new-phone"), MemoryIndex(), clock)
+
+        val result = ShareRebuild(newPhone).rebuild(
+            share.files(settings()),
+            thumbnail = { source, into -> into.writeText("thumb of ${source.readText()}") },
+        )
+
+        assertEquals(RebuildResult(added = 1, incomplete = 0), result)
+        assertEquals(ListingStatus.Uploaded, newPhone.get("a1b2")!!.status)
+        assertEquals(listOf("01.jpg", "02.jpg"), newPhone.missingFromPhone("a1b2"))
+        assertEquals(
+            listOf("thumb of first photo, the cover", "thumb of second photo"),
+            newPhone.previewFiles("a1b2").map { it.readText() },
+        )
     }
 
     private class MemoryIndex : ListingIndex {
