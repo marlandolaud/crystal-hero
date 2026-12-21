@@ -78,6 +78,8 @@ fun CrystalApp(viewModel: ListingsViewModel) {
             val id = checkNotNull(entry.arguments?.getString("id"))
             var listing by remember(id) { mutableStateOf<Listing?>(null) }
             var photos by remember(id) { mutableStateOf(emptyList<File>()) }
+            // Whether its full-size files are on the phone; once removed, only thumbnails are shown.
+            var onPhone by remember(id) { mutableStateOf(true) }
             val scope = rememberCoroutineScope()
             val snackbar = remember { SnackbarHostState() }
             var changes by remember(id) { mutableIntStateOf(0) }
@@ -101,16 +103,33 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                 withContext(Dispatchers.Main.immediate) {
                     listing = viewModel.load(id)
                     // Its folder is gone (removed outside the app): nothing to edit, so go back.
-                    if (listing == null) nav.popBackStack() else photos = viewModel.photoFiles(id)
+                    if (listing == null) {
+                        nav.popBackStack()
+                    } else {
+                        onPhone = viewModel.onPhone(id)
+                        photos = viewModel.previewFiles(id)
+                    }
                 }
             }
             val sending by viewModel.sending.collectAsState()
             listing?.let {
                 // Uploading, waiting for the share, or couldn't be sent.
                 val inFlight = sending[id]
+                // A send that just finished may have removed the files (Remove from phone after upload): look again.
+                LaunchedEffect(inFlight) {
+                    withContext(Dispatchers.Main.immediate) {
+                        if (inFlight == null && listing != null) {
+                            listing = viewModel.load(id) ?: listing
+                            onPhone = viewModel.onPhone(id)
+                            if (!onPhone) photos = viewModel.previewFiles(id)
+                        }
+                    }
+                }
                 // Only from the phone, and only once: not while it is being sent or once it is on the share.
                 // Again, though, if it couldn't be sent.
                 val sendable = it.status == ListingStatus.Draft && (inFlight == null || inFlight is Sending.Failed)
+                // Only once every file is verified on the share, and while the full-size files are still here.
+                val removable = it.status == ListingStatus.Uploaded && inFlight == null && onPhone
                 ListingFormRoute(
                     viewModel,
                     id,
@@ -136,6 +155,21 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                         // Not waited on: the snackbar stays up until it times out, and Save must work meanwhile.
                         if (queued) nav.popBackStack() else scope.launch { snackbar.showSnackbar("Set up the share in Settings first") }
                         queued
+                    },
+                    // None of its files are here, though it has some: they went once it was on the share.
+                    thumbnailsOnly = !onPhone && photos.isNotEmpty(),
+                    onRemoveFromPhone = if (!removable) null else {
+                        {
+                            // Main thread: Compose state is touched once the files are gone.
+                            scope.launch(Dispatchers.Main.immediate) {
+                                if (viewModel.removeFromPhone(id)) {
+                                    onPhone = viewModel.onPhone(id)
+                                    photos = viewModel.previewFiles(id)
+                                } else {
+                                    snackbar.showSnackbar("Couldn't remove it from the phone. Try again.")
+                                }
+                            }
+                        }
                     },
                     snackbar = snackbar,
                 )
@@ -177,6 +211,10 @@ private fun ListingFormRoute(
     onOpenPhoto: (File) -> Unit = {},
     /** Sends the saved listing; returns whether it was queued (then this screen closes). */
     onSendToShare: (suspend (id: String) -> Boolean)? = null,
+    /** Its full-size files have left the phone: [photos] are thumbnails, with nothing to edit or add. */
+    thumbnailsOnly: Boolean = false,
+    /** Removes its full-size files from the phone, once she confirms; none when it can't be done now. */
+    onRemoveFromPhone: (() -> Unit)? = null,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val scope = rememberCoroutineScope()
@@ -215,6 +253,8 @@ private fun ListingFormRoute(
         onDeletePhoto = onDeletePhoto,
         onOpenPhoto = onOpenPhoto,
         onSendToShare = onSendToShare?.let { send -> { form -> save(form, send) } },
+        thumbnailsOnly = thumbnailsOnly,
+        onRemoveFromPhone = onRemoveFromPhone,
         snackbar = snackbar,
     )
 }

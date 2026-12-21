@@ -7,6 +7,7 @@ import com.crystallistings.app.camera.ListingCamera
 import com.crystallistings.app.editor.EditorPhoto
 import com.crystallistings.app.editor.readPhoto
 import com.crystallistings.app.editor.writeEdit
+import com.crystallistings.app.editor.writeThumbnail
 import com.crystallistings.domain.CropEdit
 import com.crystallistings.domain.editorTitle
 import com.crystallistings.domain.Listing
@@ -39,6 +40,8 @@ class ListingsViewModel(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     /** Sends listings to the share; none, and nothing is ever sent. */
     private val sendToShare: SendToShare? = null,
+    /** Writes a thumbnail of a photo or video (the first file) into the second, for Remove from phone. */
+    private val thumbnail: (File, File) -> Unit = ::writeThumbnail,
 ) : ViewModel() {
     private val photoChanges = Mutex()
     private val _view = MutableStateFlow<ListingsView?>(null)
@@ -77,6 +80,30 @@ class ListingsViewModel(
     }
 
     suspend fun load(id: String): Listing? = withContext(io) { listings.get(id) }
+
+    /** Whether any of listing [id]'s full-size photos and videos are on the phone. */
+    suspend fun onPhone(id: String): Boolean = withContext(io) { listings.onPhone(id) }
+
+    /** What to show for listing [id]'s photos and videos: the files while on the phone, then their thumbnails. */
+    suspend fun previewFiles(id: String): List<File> = withContext(io) { listings.previewFiles(id) }
+
+    /**
+     * Removes listing [id]'s full-size files from the phone, keeping thumbnails; only once it is on the share.
+     * Returns whether they are gone; if not, they are all still there.
+     */
+    suspend fun removeFromPhone(id: String): Boolean {
+        val removed = try {
+            withContext(io) { listings.removeFromPhone(id, thumbnail) }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            Log.w(TAG, "Couldn't remove listing $id from the phone", e)
+            false
+        }
+        if (removed) refresh()
+        return removed
+    }
 
     /** Saves a new listing ([id] null) or changes one. */
     suspend fun save(id: String?, form: ListingForm): SaveResult {

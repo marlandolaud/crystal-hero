@@ -17,7 +17,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,7 +55,9 @@ import java.io.File
  * she reorders them with [onMovePhoto] (the file and its new position) and deletes one with [onDeletePhoto];
  * tapping a photo opens it in the editor ([onOpenPhoto]).
  * Take photos hands over what she typed, to be saved before the camera opens; so does Send to share, shown only
- * when [onSendToShare] is given. [snackbar] shows what went wrong.
+ * when [onSendToShare] is given. Remove from phone, shown only when [onRemoveFromPhone] is given, asks first. With
+ * [thumbnailsOnly] (its files have left the phone), [photos] are thumbnails, shown with nothing to edit or add.
+ * [snackbar] shows what went wrong.
  */
 @Composable
 fun ListingScreen(
@@ -68,11 +72,14 @@ fun ListingScreen(
     onDeletePhoto: (File) -> Unit = {},
     onOpenPhoto: (File) -> Unit = {},
     onSendToShare: ((ListingForm) -> Unit)? = null,
+    thumbnailsOnly: Boolean = false,
+    onRemoveFromPhone: (() -> Unit)? = null,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     var title by rememberSaveable { mutableStateOf(initial.title) }
     var description by rememberSaveable { mutableStateOf(initial.description) }
     var price by rememberSaveable { mutableStateOf(initial.price) }
+    var askingToRemove by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -137,8 +144,13 @@ fun ListingScreen(
                 supportingText = errors.price?.let { { Text(it) } },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             )
-            PhotoGrid(photos, onMove = onMovePhoto, onDelete = onDeletePhoto, onOpen = onOpenPhoto)
-            OutlinedButton(
+            if (thumbnailsOnly) {
+                ThumbnailGrid(photos)
+            } else {
+                PhotoGrid(photos, onMove = onMovePhoto, onDelete = onDeletePhoto, onOpen = onOpenPhoto)
+            }
+            // With only thumbnails here there is nothing to add photos to.
+            if (!thumbnailsOnly) OutlinedButton(
                 onClick = { onTakePhotos(ListingForm(title, description, price)) },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = RoundedCornerShape(14.dp),
@@ -155,8 +167,33 @@ fun ListingScreen(
                     Text("Send to share", fontWeight = FontWeight.SemiBold)
                 }
             }
+            if (onRemoveFromPhone != null) {
+                OutlinedButton(
+                    onClick = { askingToRemove = true },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.5.dp, Lavender),
+                ) {
+                    Text("Remove from phone", fontWeight = FontWeight.SemiBold)
+                }
+            }
             Spacer(Modifier.padding(top = 8.dp))
         }
+    }
+
+    if (askingToRemove && onRemoveFromPhone != null) {
+        AlertDialog(
+            onDismissRequest = { askingToRemove = false },
+            title = { Text("Remove from phone?") },
+            text = { Text("The full-size photos and videos are deleted from this phone. They stay on the share, and thumbnails stay here.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    askingToRemove = false
+                    onRemoveFromPhone()
+                }) { Text("Remove") }
+            },
+            dismissButton = { TextButton(onClick = { askingToRemove = false }) { Text("Cancel") } },
+        )
     }
 }
 

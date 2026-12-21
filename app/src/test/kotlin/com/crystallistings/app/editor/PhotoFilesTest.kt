@@ -195,4 +195,65 @@ class PhotoFilesTest {
         assertTrue(before.contentEquals(file.readBytes()))
         assertEquals(80, decode(into).height)
     }
+
+    @Test
+    fun aThumbnailIsASmallUprightJpegOfThePhoto() {
+        val file = quarters(exif = ExifInterface.ORIENTATION_ROTATE_90)
+        val into = folder.newFile("thumb.jpg")
+
+        writeThumbnail(file, into, maxSide = 40)
+
+        val thumb = decode(into)
+        // Upright it is 40×80 with blue top-left; no bigger than 40 on its longer side.
+        assertEquals(listOf(20, 40), listOf(thumb.width, thumb.height))
+        assertEquals(listOf("blue", "red", "yellow", "green"), thumb.corners())
+        assertTrue(exifOf(into) in listOf(ExifInterface.ORIENTATION_UNDEFINED, ExifInterface.ORIENTATION_NORMAL))
+    }
+
+    @Test
+    fun aThumbnailIsNoBiggerThanItNeedsToBeByDefault() {
+        val into = folder.newFile("thumb.jpg")
+
+        writeThumbnail(quarters(), into)
+
+        assertEquals(listOf(80, 40), decode(into).let { listOf(it.width, it.height) })
+    }
+
+    @Test(expected = java.io.IOException::class)
+    fun aFileThatIsntAnImageHasNoThumbnail() {
+        writeThumbnail(folder.newFile("01.jpg").apply { writeText("not a photo") }, folder.newFile("thumb.jpg"))
+    }
+
+    @Test(expected = java.io.IOException::class)
+    fun aVideoWithNoFrameToReadHasNoThumbnail() {
+        writeThumbnail(folder.newFile("02.mp4").apply { writeText("not a video") }, folder.newFile("thumb.jpg"))
+    }
+
+    /** A video file whose first frame, as Android reads it, is a [width]×[height] green picture. */
+    private fun video(width: Int, height: Int): File {
+        val file = folder.newFile("%02d.mp4".format(++made)).apply { writeText("video") }
+        val frame = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.GREEN) }
+        org.robolectric.shadows.ShadowMediaMetadataRetriever.addFrame(file.path, 0, frame)
+        return file
+    }
+
+    @Test
+    fun aVideosThumbnailIsItsFirstFrameMadeSmall() {
+        val into = folder.newFile("thumb.jpg")
+
+        writeThumbnail(video(100, 50), into, maxSide = 40)
+
+        val thumb = decode(into)
+        assertEquals(listOf(40, 20), listOf(thumb.width, thumb.height))
+        assertEquals(listOf("green", "green", "green", "green"), thumb.corners())
+    }
+
+    @Test
+    fun aSmallVideoFrameIsKeptAtItsSize() {
+        val into = folder.newFile("thumb.jpg")
+
+        writeThumbnail(video(30, 40), into, maxSide = 40)
+
+        assertEquals(listOf(30, 40), decode(into).let { listOf(it.width, it.height) })
+    }
 }

@@ -305,3 +305,51 @@ private const val LIFTED_SCALE = 1.08f
 private val PhotoTint = Color(0xFFF1EEFA)
 private val Badge = Color(0xB31C1A24)
 private val Hint = Color(0xFF6E6A7C)
+
+/**
+ * The listing's [thumbnails], once its full-size files have left the phone: shown in the same grid, numbered, with
+ * nothing to move, delete or edit. A video's thumbnail is named after it (02.mp4.jpg) and shows a play badge.
+ */
+@Composable
+internal fun ThumbnailGrid(thumbnails: List<File>) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Photos and video · ${thumbnails.size}", Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Text("On the share. Only thumbnails are on this phone.", fontSize = 12.sp, color = Hint)
+        thumbnails.chunked(GRID_COLUMNS).forEachIndexed { row, files ->
+            Row(horizontalArrangement = Arrangement.spacedBy(GridGap)) {
+                repeat(GRID_COLUMNS) { column ->
+                    val file = files.getOrNull(column)
+                    if (file == null) {
+                        Spacer(Modifier.weight(1f))
+                    } else {
+                        val video = isVideo(file.name.removeSuffix(".jpg"))
+                        val number = row * GRID_COLUMNS + column + 1
+                        Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(PhotoTint)) {
+                            AsyncImage(
+                                model = file,
+                                contentDescription = "${if (video) "Video" else "Photo"} $number",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            if (video) {
+                                Icon(
+                                    Icons.Filled.PlayArrow,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(6.dp)
+                                        .background(Badge, RoundedCornerShape(6.dp))
+                                        .padding(3.dp)
+                                        .size(12.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

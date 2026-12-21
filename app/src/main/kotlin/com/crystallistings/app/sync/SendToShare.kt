@@ -13,6 +13,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.crystallistings.app.CrystalApplication
+import com.crystallistings.app.editor.writeThumbnail
 import com.crystallistings.app.settings.SettingsStore
 import com.crystallistings.domain.AfterFailure
 import com.crystallistings.domain.Sending
@@ -94,6 +95,7 @@ class SendToShareWorker(context: Context, params: WorkerParameters) : CoroutineW
                 }
             }
             forgetTries()
+            if (app.settings.removeAfterUpload) removeFromPhone(app, id)
             Result.success()
         } catch (e: CancellationException) {
             throw e
@@ -112,6 +114,20 @@ class SendToShareWorker(context: Context, params: WorkerParameters) : CoroutineW
                     Result.failure(workDataOf(REASON to next.reason))
                 }
             }
+        }
+    }
+
+    /**
+     * Removes listing [id]'s full-size files, now every one is verified on the share. If that fails they stay, and
+     * she can still remove them from the listing: the send itself went through.
+     */
+    private suspend fun removeFromPhone(app: CrystalApplication, id: String) {
+        try {
+            withContext(Dispatchers.IO) { app.listings.removeFromPhone(id, ::writeThumbnail) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            Log.w(TAG, "Sent listing $id, but couldn't remove it from the phone", e)
         }
     }
 

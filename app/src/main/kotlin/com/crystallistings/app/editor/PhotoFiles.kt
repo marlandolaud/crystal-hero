@@ -4,8 +4,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
+import android.media.MediaMetadataRetriever
 import com.crystallistings.domain.CropEdit
 import com.crystallistings.domain.Orientation
+import com.crystallistings.domain.isVideo
 import java.io.File
 import java.io.IOException
 
@@ -16,6 +18,12 @@ private const val PREVIEW_SIDE = 2048
 private const val JPEG_QUALITY = 95
 
 private const val QUARTER_TURN = 90f
+
+/** Thumbnails, kept once a listing's full-size files leave the phone, are no bigger than this on their longer side. */
+private const val THUMBNAIL_SIDE = 512
+
+/** Thumbnails are JPEGs at this quality: small, and only ever shown small. */
+private const val THUMBNAIL_QUALITY = 85
 
 /** A photo open in the editor: its [edit], to start with upright as its EXIF says, and a small copy to show. */
 class EditorPhoto internal constructor(val edit: CropEdit, private val small: Bitmap) {
@@ -53,6 +61,41 @@ fun writeEdit(file: File, edit: CropEdit, into: File) {
     into.outputStream().use { out ->
         if (!result.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)) throw IOException("Couldn't write ${into.name}")
     }
+}
+
+/**
+ * Writes a thumbnail of the photo or video [file] into [into]: a JPEG no bigger than [maxSide] on its longer side,
+ * upright, of the photo or of the video's first frame. Throws [IOException] if [file] can't be read.
+ */
+fun writeThumbnail(file: File, into: File, maxSide: Int = THUMBNAIL_SIDE) {
+    val small = if (isVideo(file.name)) {
+        videoFrame(file).scaledToFit(maxSide)
+    } else {
+        readPhoto(file, maxSide).let { it.preview(it.edit) }
+    }
+    into.outputStream().use { out ->
+        if (!small.compress(Bitmap.CompressFormat.JPEG, THUMBNAIL_QUALITY, out)) throw IOException("Couldn't write ${into.name}")
+    }
+}
+
+/** The video [file]'s first frame. */
+private fun videoFrame(file: File): Bitmap {
+    val retriever = MediaMetadataRetriever()
+    return try {
+        retriever.setDataSource(file.path)
+        retriever.getFrameAtTime(0)
+    } catch (e: RuntimeException) {
+        throw IOException("Couldn't read ${file.name}", e)
+    } finally {
+        retriever.release()
+    } ?: throw IOException("No frame in ${file.name}")
+}
+
+/** This bitmap, shrunk to no more than [maxSide] on its longer side if it is bigger. */
+private fun Bitmap.scaledToFit(maxSide: Int): Bitmap {
+    val longer = maxOf(width, height)
+    if (longer <= maxSide) return this
+    return Bitmap.createScaledBitmap(this, width * maxSide / longer, height * maxSide / longer, true)
 }
 
 /** This bitmap turned and mirrored by [orientation]. */

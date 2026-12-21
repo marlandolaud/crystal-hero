@@ -26,6 +26,12 @@ private fun shortId(): String = String(CharArray(4) { ID_ALPHABET[random.nextInt
 
 internal const val LISTING_JSON = "listing.json"
 
+/** The hidden folder in a listing's folder that keeps a thumbnail of each file removed from the phone. */
+private const val THUMBS = ".thumbs"
+
+/** A file's thumbnail's name: its own, as a JPEG (01.jpg.jpg, 02.mp4.jpg). */
+private fun thumbnailName(name: String) = "$name.jpg"
+
 /** A shot's file name: its number, then any extension (01.jpg, 02.mp4). */
 private val numbered = Regex("(\\d+)\\.\\w+")
 private val shortDate = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
@@ -97,7 +103,7 @@ class Listings(
         val current = readListing(folder)
         val file = File(folder, "%02d.%s".format(nextNumber(folder, current.photos), shot.extension))
         Files.move(captured.toPath(), file.toPath())
-        val listing = current.copy(photos = current.photos + file.name)
+        val listing = current.copy(photos = current.photos + file.name).backOnPhone()
         try {
             save(listing, folder)
         } catch (e: Exception) {
@@ -114,7 +120,7 @@ class Listings(
      */
     fun movePhoto(id: String, name: String, to: Int): Listing = changePhoto(id, name) { folder, current ->
         require(to in current.photos.indices) { "No position $to among listing $id's ${current.photos.size} photos" }
-        current.copy(photos = current.photos.moved(name, to)).also { save(it, folder) }
+        current.copy(photos = current.photos.moved(name, to)).backOnPhone().also { save(it, folder) }
     }
 
     /**
@@ -125,7 +131,7 @@ class Listings(
         val file = File(folder, name)
         val aside = File(folder, ".deleting-$name")
         if (file.exists()) Files.move(file.toPath(), aside.toPath(), StandardCopyOption.REPLACE_EXISTING)
-        val listing = current.copy(photos = current.photos - name)
+        val listing = current.copy(photos = current.photos - name).backOnPhone()
         try {
             save(listing, folder)
         } catch (e: Exception) {
@@ -139,11 +145,13 @@ class Listings(
     /**
      * Replaces listing [id]'s photo [name] with what [write] writes into the file it is given: a hidden file
      * beside the original, moved over it only once written. If [write] fails the original stays as it was.
-     * listing.json doesn't change: the photo keeps its name and place. Returns the listing.
+     * The photo keeps its name and place; a listing on the share goes back on the phone first. Returns the listing.
      */
     fun replacePhoto(id: String, name: String, write: (File) -> Unit): Listing =
         changePhoto(id, name) { folder, current ->
             require(!isVideo(name)) { "$name is a video, not a photo" }
+            // Back on the phone before the photo changes, so the edit is never taken for one on the share.
+            val listing = current.backOnPhone().also { save(it, folder) }
             val edited = File.createTempFile(".editing-", ".${Shot.Photo.extension}", folder)
             try {
                 write(edited)
@@ -156,7 +164,7 @@ class Listings(
             } finally {
                 edited.delete()
             }
-            current
+            listing
         }
 
     /** Runs [change] on listing [id], read from its folder, once [name] is known to be one of its photos. */
@@ -177,7 +185,7 @@ class Listings(
                 id = listing.id,
                 meta = "$date · ${mediaCount(listing.photos)}",
                 status = listing.status.label,
-                cover = listing.photos.firstOrNull()?.let { first -> folders[listing.id]?.let { File(it, first) } },
+                cover = listing.photos.firstOrNull()?.let { first -> folders[listing.id]?.let { preview(it, first) } },
             )
         }
     }
@@ -195,6 +203,48 @@ class Listings(
         save(listing, folder)
         return listing
     }
+
+    /**
+     * Removes listing [id]'s full-size photos and videos from the phone, once it is on the share; the listing
+     * stays, with a small thumbnail of each file, made by [thumbnail] (from the file, into the thumbnail) before
+     * any file goes. A thumbnail that can't be made is skipped: the file is on the share, so it still goes.
+     * Throws, removing nothing, if the listing isn't on the share. Returns the listing, unchanged.
+     */
+    fun removeFromPhone(id: String, thumbnail: (source: File, into: File) -> Unit): Listing {
+        val folder = existingFolder(id)
+        val listing = readListing(folder)
+        check(listing.status == ListingStatus.Uploaded) { "Listing $id isn't on the share yet" }
+        val files = listing.photos.map { File(folder, it) }.filter { it.isFile }
+        val thumbs = File(folder, THUMBS).apply { mkdirs() }
+        for (file in files) {
+            val into = File(thumbs, thumbnailName(file.name))
+            val made = File(thumbs, ".making-${into.name}")
+            try {
+                thumbnail(file, made)
+                Files.move(made.toPath(), into.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                made.delete()
+            }
+        }
+        files.forEach { it.delete() }
+        return listing
+    }
+
+    /** Whether any of listing [id]'s full-size photos or videos are on the phone (not yet removed). */
+    fun onPhone(id: String): Boolean = photoFiles(id).any { it.isFile }
+
+    /**
+     * What to show for each of listing [id]'s photos and videos, in display order: the file itself while it is on
+     * the phone, its thumbnail once removed. None if the listing isn't on the phone.
+     */
+    fun previewFiles(id: String): List<File> {
+        val folder = folderOf(id) ?: return emptyList()
+        return readListing(folder).photos.map { preview(folder, it) }
+    }
+
+    /** What to show for the file [name] in [folder]: the file while it is there, otherwise its thumbnail. */
+    private fun preview(folder: File, name: String): File =
+        File(folder, name).takeIf { it.isFile } ?: File(File(folder, THUMBS), thumbnailName(name))
 
     /** Where listing [id]'s folder sits under the root, e.g. 2026/2026-12-20_quartz-necklace_a1b2. */
     fun folderPath(id: String): String = existingFolder(id).relativeTo(root).invariantSeparatorsPath
@@ -252,6 +302,12 @@ class Listings(
     private fun listingFolders(): List<File> =
         root.listFiles().orEmpty().flatMap { year -> year.listFiles().orEmpty().filter { it.isDirectory } }
 }
+
+/**
+ * This listing once its photos or videos change: on the phone only, since the share has the files as they were
+ * (and so it is sent again, and never removed from the phone before then).
+ */
+private fun Listing.backOnPhone(): Listing = copy(status = ListingStatus.Draft, uploadedAt = null)
 
 /** This list with [item] taken out and put back in at [to], as when she moves a photo. */
 fun <T> List<T>.moved(item: T, to: Int): List<T> = (this - item).toMutableList().apply { add(to, item) }
