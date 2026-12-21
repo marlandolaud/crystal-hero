@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the listing folders, where the photos and videos are, are ever shared. -->
+<paths>
+    <files-path name="listings" path="Crystals/" />
+</paths>

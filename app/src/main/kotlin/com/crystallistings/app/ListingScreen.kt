@@ -31,6 +31,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import kotlinx.coroutines.launch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,6 +61,8 @@ import java.io.File
  * Take photos hands over what she typed, to be saved before the camera opens; so does Send to share, shown only
  * when [onSendToShare] is given. Remove from phone, shown only when [onRemoveFromPhone] is given, asks first. With
  * [thumbnailsOnly] (its files have left the phone), [photos] are thumbnails, shown with nothing to edit or add.
+ * Copy for posting copies the description as typed; Share photos ([onShare]) sends the files to another app, and is
+ * off, saying why, while [whyNoShare] gives a reason.
  * [snackbar] shows what went wrong.
  */
 @Composable
@@ -74,8 +80,12 @@ fun ListingScreen(
     onSendToShare: ((ListingForm) -> Unit)? = null,
     thumbnailsOnly: Boolean = false,
     onRemoveFromPhone: (() -> Unit)? = null,
+    onShare: () -> Unit = {},
+    whyNoShare: String? = null,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
+    val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
     var title by rememberSaveable { mutableStateOf(initial.title) }
     var description by rememberSaveable { mutableStateOf(initial.description) }
     var price by rememberSaveable { mutableStateOf(initial.price) }
@@ -157,6 +167,30 @@ fun ListingScreen(
                 border = BorderStroke(1.5.dp, Lavender),
             ) {
                 Text("Take photos", fontWeight = FontWeight.SemiBold)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        val copied = description.isNotBlank()
+                        if (copied) clipboard.setText(AnnotatedString(description))
+                        scope.launch { snackbar.showSnackbar(if (copied) "Description copied" else "Write a description to copy") }
+                    },
+                    modifier = Modifier.weight(1f).height(46.dp),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text("Copy for posting", fontWeight = FontWeight.SemiBold)
+                }
+                OutlinedButton(
+                    onClick = onShare,
+                    enabled = whyNoShare == null,
+                    modifier = Modifier.weight(1f).height(46.dp),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text("Share photos", fontWeight = FontWeight.SemiBold)
+                }
+            }
+            whyNoShare?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (onSendToShare != null) {
                 Button(

@@ -21,6 +21,7 @@ import com.crystallistings.domain.ListingsView
 import com.crystallistings.domain.SaveResult
 import com.crystallistings.domain.Sending
 import com.crystallistings.domain.moved
+import com.crystallistings.domain.whyNoShare
 import com.crystallistings.app.camera.CameraRoute
 import com.crystallistings.app.editor.EditorRoute
 import com.crystallistings.app.settings.SettingsScreen
@@ -132,6 +133,7 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                 val sendable = it.status == ListingStatus.Draft && (inFlight == null || inFlight is Sending.Failed)
                 // Only once every file is verified on the share, and while the full-size files are still here.
                 val removable = it.status == ListingStatus.Uploaded && inFlight == null && onPhone
+                val context = LocalContext.current
                 ListingFormRoute(
                     viewModel,
                     id,
@@ -173,6 +175,9 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                             }
                         }
                     },
+                    // Its files in her order, as the grid shows them.
+                    onShare = { context.startActivity(listingShareChooser(context, photos)) },
+                    whyNoShare = whyNoShare(photos.size, onPhone),
                     snackbar = snackbar,
                 )
             }
@@ -217,6 +222,10 @@ private fun ListingFormRoute(
     thumbnailsOnly: Boolean = false,
     /** Removes its full-size files from the phone, once she confirms; none when it can't be done now. */
     onRemoveFromPhone: (() -> Unit)? = null,
+    /** Opens the share sheet with its photos and videos. */
+    onShare: () -> Unit = {},
+    /** Why Share is off; a new listing has nothing to share yet. */
+    whyNoShare: String? = whyNoShare(files = 0, onPhone = true),
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val scope = rememberCoroutineScope()
@@ -257,6 +266,8 @@ private fun ListingFormRoute(
         onSendToShare = onSendToShare?.let { send -> { form -> save(form, send) } },
         thumbnailsOnly = thumbnailsOnly,
         onRemoveFromPhone = onRemoveFromPhone,
+        onShare = onShare,
+        whyNoShare = whyNoShare,
         snackbar = snackbar,
     )
 }

@@ -1,0 +1,47 @@
+# Copy for posting and Share: Copy for posting copies the description and says so; Share photos is off,
+# saying why, until the listing has a photo, then opens Android's share sheet.
+appId: com.crystallistings.app
+---
+- launchApp:
+    clearState: true
+    permissions:
+      camera: allow
+# Slow emulators sometimes show a system "isn't responding" dialog for another app
+# (often the launcher) over ours. Close it if it's there; it isn't part of this app.
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Close app"
+- tapOn: "New listing"
+- tapOn: "Title"
+- inputText: "Quartz point"
+- tapOn: "Description"
+- inputText: "Clear quartz from Arkansas"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Copy for posting"
+- tapOn: "Copy for posting"
+- assertVisible: "Description copied"
+- assertVisible: "Take photos to share them"
+- tapOn: "Take photos"
+- tapOn: "Take photo"
+- extendedWaitUntil:
+    visible: "Keep as is"
+    timeout: 15000
+- tapOn: "Keep as is"
+- extendedWaitUntil:
+    visible: "Saving to this listing · 1 photo"
+    timeout: 15000
+- tapOn: "Done"
+- assertVisible: "Photo 1"
+- scrollUntilVisible:
+    element: "Share photos"
+- assertNotVisible: "Take photos to share them"
+- tapOn: "Share photos"
+# Android's share sheet, over the app: the listing's screen is no longer in front.
+- extendedWaitUntil:
+    notVisible: "Copy for posting"
+    timeout: 10000
+- back
+- assertVisible: "Share photos"

@@ -1,16 +1,22 @@
 package com.crystallistings.app
 
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.crystallistings.domain.FormErrors
 import com.crystallistings.domain.ListingForm
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,8 +29,16 @@ class ListingScreenTest {
 
     private val saved = mutableListOf<ListingForm>()
     private var backs = 0
+    private var shares = 0
+    private val clipboard = ApplicationProvider.getApplicationContext<Context>()
+        .getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
 
-    private fun show(initial: ListingForm = ListingForm(""), errors: FormErrors = FormErrors(), status: String? = null) {
+    private fun show(
+        initial: ListingForm = ListingForm(""),
+        errors: FormErrors = FormErrors(),
+        status: String? = null,
+        whyNoShare: String? = null,
+    ) {
         compose.setContent {
             ListingScreen(
                 initial = initial,
@@ -32,6 +46,8 @@ class ListingScreenTest {
                 status = status,
                 onSave = { saved += it },
                 onBack = { backs++ },
+                onShare = { shares++ },
+                whyNoShare = whyNoShare,
             )
         }
     }
@@ -76,5 +92,45 @@ class ListingScreenTest {
         compose.onNodeWithContentDescription("Back").performClick()
 
         assertEquals(1, backs)
+    }
+
+    @Test
+    fun copyForPostingCopiesTheDescriptionAsTyped() {
+        show(initial = ListingForm("Quartz point", "Clear quartz", "24"))
+
+        compose.onNodeWithText("Description").performTextInput("Lemurian ")
+        compose.onNodeWithText("Copy for posting").performClick()
+
+        assertEquals("Lemurian Clear quartz", clipboard.primaryClip?.getItemAt(0)?.text.toString())
+        compose.onNodeWithText("Description copied").assertIsDisplayed()
+    }
+
+    @Test
+    fun copyForPostingWithNoDescriptionCopiesNothingAndSaysSo() {
+        show(initial = ListingForm("Quartz point", "", "24"))
+
+        compose.onNodeWithText("Copy for posting").performClick()
+
+        assertFalse(clipboard.hasPrimaryClip())
+        compose.onNodeWithText("Write a description to copy").assertIsDisplayed()
+    }
+
+    @Test
+    fun sharePhotosOpensTheShareSheet() {
+        show()
+
+        compose.onNodeWithText("Share photos").assertIsEnabled().performClick()
+
+        assertEquals(1, shares)
+    }
+
+    @Test
+    fun shareIsOffWithTheReasonWhenItCantBeShared() {
+        show(whyNoShare = "Take photos to share them")
+
+        compose.onNodeWithText("Share photos").assertIsNotEnabled().performClick()
+
+        assertEquals(0, shares)
+        compose.onNodeWithText("Take photos to share them").assertIsDisplayed()
     }
 }
