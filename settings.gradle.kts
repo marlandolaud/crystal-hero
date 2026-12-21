@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "crystal-listings"
-include(":app", ":domain")
+include(":app", ":domain", ":smb")

@@ -16,6 +16,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -37,7 +39,12 @@ import com.crystallistings.domain.ListingSummary
 import com.crystallistings.domain.ListingsView
 
 @Composable
-fun ListingsScreen(view: ListingsView, onNewListing: () -> Unit, onOpenListing: (String) -> Unit = {}) {
+fun ListingsScreen(
+    view: ListingsView,
+    onNewListing: () -> Unit,
+    onOpenListing: (String) -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
@@ -56,12 +63,19 @@ fun ListingsScreen(view: ListingsView, onNewListing: () -> Unit, onOpenListing: 
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            Text(
-                "Listings",
-                modifier = Modifier.padding(start = 20.dp, top = 28.dp, end = 20.dp, bottom = 12.dp),
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold,
-            )
+            Row(
+                Modifier.padding(start = 20.dp, top = 28.dp, end = 8.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Listings", modifier = Modifier.weight(1f), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                IconButton(onClick = onOpenSettings) {
+                    Icon(
+                        Icons.Filled.Settings,
+                        contentDescription = "Settings",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             when (view) {
                 ListingsView.Empty -> EmptyListings()
                 is ListingsView.Showing -> ListingCards(view.listings, onOpenListing)

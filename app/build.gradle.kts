@@ -49,6 +49,8 @@ androidComponents {
 
 dependencies {
     implementation(project(":domain"))
+    implementation(project(":smb"))
+    implementation(libs.androidx.security.crypto)
 
     val composeBom = platform(libs.androidx.compose.bom)
     implementation(composeBom)

@@ -7,11 +7,12 @@ plugins {
     alias(libs.plugins.ksp) apply false
 }
 
-// Every JVM check: domain unit tests + coverage + mutation, app Robolectric tests + coverage.
+// Every JVM check: domain unit tests + coverage + mutation, the SMB client against Samba in Docker + coverage,
+// app Robolectric tests + coverage.
 tasks.register("jvmChecks") {
     group = "verification"
     description = "Unit and integration tests on the JVM, with coverage and mutation gates."
-    dependsOn(":domain:check", ":domain:pitest", ":app:check")
+    dependsOn(":domain:check", ":domain:pitest", ":smb:check", ":app:check")
 }
 
 // Everything, including the emulator: Compose UI tests on a device, then Maestro flows.

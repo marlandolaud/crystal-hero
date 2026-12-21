@@ -19,6 +19,10 @@ lifecycle = "2.8.7"
 coroutines = "1.9.0"
 camerax = "1.4.1"
 coil = "2.7.0"
+jcifs = "2.1.10"
+testcontainers = "2.0.5"
+slf4j = "2.0.16"
+securityCrypto = "1.1.0"
 
 [libraries]
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
@@ -51,6 +55,11 @@ androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "
 androidx-camera-video = { module = "androidx.camera:camera-video", version.ref = "camerax" }
 coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coil" }
 coil-video = { module = "io.coil-kt:coil-video", version.ref = "coil" }
+jcifs-ng = { module = "eu.agno3.jcifs:jcifs-ng", version.ref = "jcifs" }
+testcontainers = { module = "org.testcontainers:testcontainers", version.ref = "testcontainers" }
+testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter", version.ref = "testcontainers" }
+slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4j" }
+androidx-security-crypto = { module = "androidx.security:security-crypto", version.ref = "securityCrypto" }
 androidx-test-rules = { module = "androidx.test:rules", version = "1.6.1" }
 
 [plugins]

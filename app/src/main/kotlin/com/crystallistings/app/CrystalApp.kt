@@ -21,6 +21,9 @@ import com.crystallistings.domain.SaveResult
 import com.crystallistings.domain.moved
 import com.crystallistings.app.camera.CameraRoute
 import com.crystallistings.app.editor.EditorRoute
+import com.crystallistings.app.settings.SettingsScreen
+import com.crystallistings.app.settings.SettingsViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.platform.LocalContext
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +35,7 @@ private const val NEW_LISTING = "listing/new"
 private const val EDIT_LISTING = "listing/{id}"
 private const val CAMERA = "listing/{id}/camera"
 private const val EDITOR = "listing/{id}/photo/{name}"
+private const val SETTINGS = "settings"
 
 /** The app's screens and how she moves between them. */
 @Composable
@@ -45,7 +49,13 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                 view = view ?: ListingsView.Showing(emptyList()),
                 onNewListing = { nav.navigate(NEW_LISTING) },
                 onOpenListing = { id -> nav.navigate("listing/$id") },
+                onOpenSettings = { nav.navigate(SETTINGS) },
             )
+        }
+        composable(SETTINGS) {
+            val app = LocalContext.current.applicationContext as CrystalApplication
+            val settings = viewModel { SettingsViewModel(app.settings, app.sambaShare) }
+            SettingsRoute(settings, onBack = { nav.popBackStack() })
         }
         composable(NEW_LISTING) {
             ListingFormRoute(
@@ -190,3 +200,23 @@ private fun ListingFormRoute(
 }
 
 private fun Listing.toForm() = ListingForm(title, description, price?.toPlainString().orEmpty())
+
+/** The Settings screen, showing and saving through [viewModel]. */
+@Composable
+private fun SettingsRoute(viewModel: SettingsViewModel, onBack: () -> Unit) {
+    val samba by viewModel.samba.collectAsState()
+    val removeAfterUpload by viewModel.removeAfterUpload.collectAsState()
+    val homeWifiOnly by viewModel.homeWifiOnly.collectAsState()
+    val status by viewModel.status.collectAsState()
+    SettingsScreen(
+        samba = samba,
+        removeAfterUpload = removeAfterUpload,
+        homeWifiOnly = homeWifiOnly,
+        status = status,
+        onSambaChange = viewModel::changeSamba,
+        onRemoveAfterUploadChange = viewModel::changeRemoveAfterUpload,
+        onHomeWifiOnlyChange = viewModel::changeHomeWifiOnly,
+        onTestConnection = viewModel::testConnection,
+        onBack = onBack,
+    )
+}

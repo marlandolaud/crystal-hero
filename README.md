@@ -7,6 +7,7 @@ An Android app that organizes crystal photos by listing, then sends each listing
 | Module | What's in it | Tests |
 | --- | --- | --- |
 | `domain` | Plain Kotlin: the app's rules, with no Android code | JUnit 5 unit tests, 90% line coverage gate, PIT mutation testing (90% of mutants must be killed) |
+| `smb` | Plain Kotlin: the Samba client (jcifs-ng) | Integration tests against a real Samba server in Docker (Testcontainers), 90% line coverage gate |
 | `app` | The Android app: Compose screens and activity | Robolectric integration tests on the JVM (90% line coverage gate), Compose UI tests on a device |
 | `maestro/` | End-to-end flows | Maestro, against the installed debug app |
 
@@ -14,6 +15,7 @@ An Android app that organizes crystal photos by listing, then sends each listing
 
 - JDK 17 or newer
 - Android SDK with platform 35, located through `local.properties` (`sdk.dir=…`) or `ANDROID_HOME`
+- Docker, for the Samba server the `smb` integration tests run against (Testcontainers starts and stops it)
 - For device tests: an emulator or phone (see below)
 - For end-to-end flows: [Maestro](https://maestro.mobile.dev), installed into `~/.maestro`:
 
@@ -25,15 +27,16 @@ An Android app that organizes crystal photos by listing, then sends each listing
 
 | Command | Runs | Needs a device |
 | --- | --- | --- |
-| `./gradlew jvmChecks` | Unit tests, integration tests, both coverage gates, mutation testing | No |
+| `./gradlew jvmChecks` | Unit tests, integration tests, the coverage gates, mutation testing | No |
 | `./gradlew :domain:test` | Domain unit tests only | No |
 | `./gradlew :domain:pitest` | Mutation testing; report in `domain/build/reports/pitest/index.html` | No |
+| `./gradlew :smb:test` | Samba client against Samba in Docker | No |
 | `./gradlew :app:testDebugUnitTest` | App integration tests (Robolectric) only | No |
 | `./gradlew :app:connectedDebugAndroidTest` | Compose UI tests | Yes |
 | `./gradlew :app:maestroTest` | Installs the debug app and runs every flow in `maestro/` | Yes |
 | `./gradlew allTests` | Everything above | Yes |
 
-Coverage reports: `domain/build/reports/jacoco/test/html/` and `app/build/reports/jacoco/jacocoTestReport/html/`.
+Coverage reports: `domain/build/reports/jacoco/test/html/`, `smb/build/reports/jacoco/test/html/` and `app/build/reports/jacoco/jacocoTestReport/html/`.
 
 ## Running on an emulator
 

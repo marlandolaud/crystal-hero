@@ -6,6 +6,8 @@
     <!-- Sound for videos. Refused, videos are recorded without it. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <!-- The home Samba share, reached over the network. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:name=".CrystalApplication"

@@ -1,0 +1,52 @@
+# Samba settings: what she types is kept after the app is closed and opened again, the password is masked,
+# and Test connection says in plain words when the server can't be found.
+appId: com.crystallistings.app
+---
+- launchApp:
+    clearState: true
+# Slow emulators sometimes show a system "isn't responding" dialog for another app
+# (often the launcher) over ours. Close it if it's there; it isn't part of this app.
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Close app"
+- tapOn: "Settings"
+- assertVisible: "Crystals"
+- tapOn: "Server"
+- inputText: "no-such-server.invalid"
+- tapOn: "Share"
+- inputText: "media"
+- tapOn: "Username"
+- inputText: "crystal"
+- tapOn: "Password"
+- inputText: "crystal-secret"
+- assertNotVisible: "crystal-secret"
+- scrollUntilVisible:
+    element: "Test connection"
+- tapOn: "Test connection"
+- extendedWaitUntil:
+    visible: "Server not found.*"
+    timeout: 30000
+- scrollUntilVisible:
+    element: "Remove from phone after upload"
+- tapOn: "Remove from phone after upload"
+# Closed and opened again: everything she set is still there.
+- stopApp
+- launchApp
+- tapOn: "Settings"
+- assertVisible: "no-such-server.invalid"
+- assertVisible: "media"
+- assertVisible: "crystal"
+- assertNotVisible: "crystal-secret"
+# The switch state is on the row; its name is the row's text.
+- scrollUntilVisible:
+    element: "Remove from phone after upload"
+- assertVisible:
+    checked: true
+    containsDescendants:
+      - text: "Remove from phone after upload"
+- assertVisible:
+    checked: true
+    containsDescendants:
+      - text: "Upload only on home Wi-Fi"
