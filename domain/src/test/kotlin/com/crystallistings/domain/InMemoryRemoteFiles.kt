@@ -1,6 +1,7 @@
 package com.crystallistings.domain
 
 import java.io.InputStream
+import java.io.OutputStream
 
 /**
  * Test stand-in for the share: files and folders kept in memory, with every call recorded in [calls].
@@ -13,6 +14,12 @@ class InMemoryRemoteFiles : RemoteFiles {
     val calls = mutableListOf<String>()
     var unreachable = false
     val shortWrites = mutableSetOf<String>()
+
+    /** Reads of these paths come back one byte short, as a dropped connection might leave them. */
+    val shortReads = mutableSetOf<String>()
+
+    /** Fails the read of this path after the first byte, as a dropped connection would. */
+    var failReadOf: String? = null
 
     /** Fails the write to this path after the first bytes, as when the app is killed mid-upload. */
     var failWriteTo: String? = null
@@ -42,6 +49,16 @@ class InMemoryRemoteFiles : RemoteFiles {
             throw java.io.IOException("Connection reset")
         }
         files[path] = if (path in shortWrites) bytes.copyOf(bytes.size - 1) else bytes
+    }
+
+    override fun read(path: String, into: OutputStream) {
+        call("read $path")
+        val bytes = checkNotNull(files[path]) { "No file $path" }
+        if (path == failReadOf) {
+            into.write(bytes, 0, 1)
+            throw java.io.IOException("Connection reset")
+        }
+        into.write(if (path in shortReads) bytes.copyOf(bytes.size - 1) else bytes)
     }
 
     override fun size(path: String): Long? {

@@ -83,9 +83,14 @@ fun CrystalApp(viewModel: ListingsViewModel) {
             var photos by remember(id) { mutableStateOf(emptyList<File>()) }
             // Whether its full-size files are on the phone; once removed, only thumbnails are shown.
             var onPhone by remember(id) { mutableStateOf(true) }
+            // Whether all of them are: if not, only thumbnails are shown, and Share brings the rest back first.
+            var allHere by remember(id) { mutableStateOf(true) }
             val scope = rememberCoroutineScope()
             val snackbar = remember { SnackbarHostState() }
             var changes by remember(id) { mutableIntStateOf(0) }
+            // Its files coming back from the share before they are shared: how many of how many are back.
+            var downloading by remember(id) { mutableStateOf<Pair<Int, Int>?>(null) }
+            var downloadFailed by remember(id) { mutableStateOf<String?>(null) }
             /**
              * Shows [shown] straight away (if any), then the files [change] leaves; if it couldn't be done, the
              * files as they are on the phone, and why.
@@ -110,6 +115,7 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                         nav.popBackStack()
                     } else {
                         onPhone = viewModel.onPhone(id)
+                        allHere = viewModel.allOnPhone(id)
                         photos = viewModel.previewFiles(id)
                     }
                 }
@@ -124,6 +130,7 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                         if (inFlight == null && listing != null) {
                             listing = viewModel.load(id) ?: listing
                             onPhone = viewModel.onPhone(id)
+                            allHere = viewModel.allOnPhone(id)
                             if (!onPhone) photos = viewModel.previewFiles(id)
                         }
                     }
@@ -161,13 +168,14 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                         queued
                     },
                     // None of its files are here, though it has some: they went once it was on the share.
-                    thumbnailsOnly = !onPhone && photos.isNotEmpty(),
+                    thumbnailsOnly = !allHere && photos.isNotEmpty(),
                     onRemoveFromPhone = if (!removable) null else {
                         {
                             // Main thread: Compose state is touched once the files are gone.
                             scope.launch(Dispatchers.Main.immediate) {
                                 if (viewModel.removeFromPhone(id)) {
                                     onPhone = viewModel.onPhone(id)
+                                    allHere = viewModel.allOnPhone(id)
                                     photos = viewModel.previewFiles(id)
                                 } else {
                                     snackbar.showSnackbar("Couldn't remove it from the phone. Try again.")
@@ -175,9 +183,32 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                             }
                         }
                     },
-                    // Its files in her order, as the grid shows them.
-                    onShare = { context.startActivity(listingShareChooser(context, photos)) },
-                    whyNoShare = whyNoShare(photos.size, onPhone),
+                    onShare = {
+                        if (allHere) {
+                            // Its files in her order, as the grid shows them.
+                            context.startActivity(listingShareChooser(context, photos))
+                        } else if (downloading == null) {
+                            downloadFailed = null
+                            // Main thread: Compose state is touched once the files are all here.
+                            scope.launch(Dispatchers.Main.immediate) {
+                                // Any that left the phone come back from the share first.
+                                val why = viewModel.bringBack(id) { done, total -> downloading = done to total }
+                                downloading = null
+                                if (why != null) {
+                                    downloadFailed = why
+                                } else {
+                                    onPhone = viewModel.onPhone(id)
+                                    allHere = viewModel.allOnPhone(id)
+                                    photos = viewModel.previewFiles(id)
+                                    // Its files in her order, as the grid shows them.
+                                    context.startActivity(listingShareChooser(context, viewModel.photoFiles(id)))
+                                }
+                            }
+                        }
+                    },
+                    whyNoShare = whyNoShare(photos.size),
+                    downloading = downloading,
+                    downloadFailed = downloadFailed,
                     snackbar = snackbar,
                 )
             }
@@ -225,7 +256,11 @@ private fun ListingFormRoute(
     /** Opens the share sheet with its photos and videos. */
     onShare: () -> Unit = {},
     /** Why Share is off; a new listing has nothing to share yet. */
-    whyNoShare: String? = whyNoShare(files = 0, onPhone = true),
+    whyNoShare: String? = whyNoShare(files = 0),
+    /** How many of its files are back from the share, of how many, while they come back to be shared. */
+    downloading: Pair<Int, Int>? = null,
+    /** Why its files couldn't be brought back from the share. */
+    downloadFailed: String? = null,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val scope = rememberCoroutineScope()
@@ -268,6 +303,8 @@ private fun ListingFormRoute(
         onRemoveFromPhone = onRemoveFromPhone,
         onShare = onShare,
         whyNoShare = whyNoShare,
+        downloading = downloading,
+        downloadFailed = downloadFailed,
         snackbar = snackbar,
     )
 }

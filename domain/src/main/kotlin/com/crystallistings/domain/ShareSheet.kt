@@ -11,11 +11,7 @@ fun shareMimeType(names: List<String>): String = when {
 }
 
 /**
- * Why a listing with [files] photos and videos can't go to the share sheet, or null if it can. Only full-size
- * files are shared, so none [onPhone] (only thumbnails here) means none to share.
+ * Why a listing with [files] photos and videos can't go to the share sheet, or null if it can. Files that have
+ * left the phone don't stop it: they are brought back from the share first.
  */
-fun whyNoShare(files: Int, onPhone: Boolean): String? = when {
-    files == 0 -> "Take photos to share them"
-    !onPhone -> "Its photos are on the share, not this phone"
-    else -> null
-}
+fun whyNoShare(files: Int): String? = if (files == 0) "Take photos to share them" else null

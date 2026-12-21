@@ -15,6 +15,7 @@ import jcifs.smb.SmbAuthException
 import jcifs.smb.SmbException
 import jcifs.smb.SmbFile
 import java.io.InputStream
+import java.io.OutputStream
 import java.net.ConnectException
 import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
@@ -51,6 +52,11 @@ class JcifsShare : SambaShare {
 
         override fun write(path: String, from: InputStream) = on(path) { file ->
             file.openOutputStream(false).use { from.copyTo(it) }
+            Unit
+        }
+
+        override fun read(path: String, into: OutputStream) = on(path) { file ->
+            file.openInputStream().use { it.copyTo(into) }
             Unit
         }
 

@@ -63,6 +63,12 @@ class CrystalApplication : Application(), ImageLoaderFactory, Configuration.Prov
     /** Opens the files on the share listings are sent to. Replaceable so JVM tests can use a fake. */
     var remoteFiles: (SambaSettings) -> RemoteFiles = { JcifsShare().files(it) }
 
+    /** The files on the share, with the Samba settings as they are now; null if the share isn't set up yet. */
+    fun shareFiles(): RemoteFiles? {
+        val samba = settings.samba.tidied()
+        return if (samba.server.isEmpty() || samba.share.isEmpty()) null else remoteFiles(samba)
+    }
+
     /** Sends a listing's files to the share, for the background job. */
     val shareUpload: ShareUpload by lazy { ShareUpload(listings, Clock.systemDefaultZone()) }
 

@@ -4,6 +4,7 @@ import com.crystallistings.domain.RemoteFiles
 import com.crystallistings.domain.ShareRefused
 import com.crystallistings.domain.ShareUnreachable
 import java.io.InputStream
+import java.io.OutputStream
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -11,7 +12,7 @@ import java.util.concurrent.TimeUnit
 /**
  * The share, kept in memory. [unreachable] fails every call as a server that can't be found does, [refused] as
  * one that turns the login away does, and [truncating] cuts every file written short; [holdAfter] makes the
- * upload wait, after that many files have landed, until [release].
+ * upload wait, after that many files have landed, until [release], and [holdReads] every download.
  */
 class FakeRemoteFiles : RemoteFiles {
     val files: MutableMap<String, ByteArray> = ConcurrentHashMap()
@@ -20,12 +21,22 @@ class FakeRemoteFiles : RemoteFiles {
     @Volatile var truncating = false
     @Volatile private var hold: Pair<Int, CountDownLatch>? = null
 
+    /** Every file read comes back one byte short, as a dropped connection might leave it. */
+    @Volatile var shortReads = false
+    @Volatile private var readHold: CountDownLatch? = null
+
+    /** Makes every read wait until [release]. */
+    fun holdReads() {
+        readHold = CountDownLatch(1)
+    }
+
     fun holdAfter(files: Int) {
         hold = files to CountDownLatch(1)
     }
 
     fun release() {
         hold?.second?.countDown()
+        readHold?.countDown()
     }
 
     private fun reach() {
@@ -39,6 +50,13 @@ class FakeRemoteFiles : RemoteFiles {
         reach()
         hold?.let { (after, gate) -> if (files.count { !it.key.endsWith("listing.json") } >= after) gate.await(5, TimeUnit.SECONDS) }
         files[path] = from.readBytes().let { if (truncating) it.copyOf(it.size / 2) else it }
+    }
+
+    override fun read(path: String, into: OutputStream) {
+        reach()
+        readHold?.await(5, TimeUnit.SECONDS)
+        val bytes = checkNotNull(files[path]) { "No file $path" }
+        into.write(if (shortReads) bytes.copyOf(bytes.size - 1) else bytes)
     }
 
     override fun size(path: String): Long? {

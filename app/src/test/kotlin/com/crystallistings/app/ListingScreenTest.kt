@@ -38,6 +38,8 @@ class ListingScreenTest {
         errors: FormErrors = FormErrors(),
         status: String? = null,
         whyNoShare: String? = null,
+        downloading: Pair<Int, Int>? = null,
+        downloadFailed: String? = null,
     ) {
         compose.setContent {
             ListingScreen(
@@ -48,6 +50,8 @@ class ListingScreenTest {
                 onBack = { backs++ },
                 onShare = { shares++ },
                 whyNoShare = whyNoShare,
+                downloading = downloading,
+                downloadFailed = downloadFailed,
             )
         }
     }
@@ -132,5 +136,32 @@ class ListingScreenTest {
 
         assertEquals(0, shares)
         compose.onNodeWithText("Take photos to share them").assertIsDisplayed()
+    }
+
+    @Test
+    fun whileItsFilesComeBackFromTheShareShareIsOffAndSaysHowFarAlong() {
+        show(downloading = 1 to 3)
+
+        compose.onNodeWithText("Downloading from the share · 1 of 3").assertIsDisplayed()
+        compose.onNodeWithText("Share photos").assertIsNotEnabled().performClick()
+
+        assertEquals(0, shares)
+    }
+
+    @Test
+    fun beforeTheFirstFileIsCountedItSaysItIsDownloading() {
+        show(downloading = 0 to 0)
+
+        compose.onNodeWithText("Downloading from the share…").assertIsDisplayed()
+    }
+
+    @Test
+    fun aDownloadThatFailedSaysWhyAndTryAgainSharesAgain() {
+        show(downloadFailed = "Couldn't reach the share. Check you're on home Wi-Fi, then try again.")
+
+        compose.onNodeWithText("Couldn't reach the share. Check you're on home Wi-Fi, then try again.").assertIsDisplayed()
+        compose.onNodeWithText("Try again").performClick()
+
+        assertEquals(1, shares)
     }
 }

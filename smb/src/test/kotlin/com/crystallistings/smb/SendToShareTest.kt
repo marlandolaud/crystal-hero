@@ -7,6 +7,7 @@ import com.crystallistings.domain.ListingStatus
 import com.crystallistings.domain.Listings
 import com.crystallistings.domain.RemoteFiles
 import com.crystallistings.domain.SambaSettings
+import com.crystallistings.domain.ShareDownload
 import com.crystallistings.domain.ShareRefused
 import com.crystallistings.domain.ShareUnreachable
 import com.crystallistings.domain.ShareUpload
@@ -205,6 +206,34 @@ class SendToShareTest {
             if (n > 0) read += n
             return n
         }
+    }
+
+    /** Sends the listing, then removes its full-size files from the phone, as once it has been posted. */
+    private fun sendAndRemove() {
+        send()
+        listings.removeFromPhone("a1b2") { _, into -> into.writeText("thumb") }
+    }
+
+    @Test
+    fun `a listing removed from the phone comes back whole from the share`() {
+        sendAndRemove()
+
+        ShareDownload(listings).download("a1b2", share.files(settings()))
+
+        val files = listings.photoFiles("a1b2")
+        assertEquals(listOf("first photo, the cover", "second photo"), files.map { it.readText() })
+    }
+
+    @Test
+    fun `downloading from a server that can't be reached is reported as unreachable`() {
+        sendAndRemove()
+        val unused = ServerSocket(0).use { it.localPort }
+
+        assertThrows<ShareUnreachable> {
+            ShareDownload(listings).download("a1b2", share.files(settings().copy(server = "127.0.0.1:$unused")))
+        }
+
+        assertEquals(listOf("01.jpg", "02.jpg"), listings.missingFromPhone("a1b2"))
     }
 
     private class MemoryIndex : ListingIndex {

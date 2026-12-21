@@ -5,7 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -120,7 +120,7 @@ class RemoveFromPhoneFlowTest {
     }
 
     @Test
-    fun onceItsFilesHaveLeftThePhoneShareIsOffAndSaysWhereTheyAre() {
+    fun onceItsFilesHaveLeftThePhoneShareStaysOnToBringThemBack() {
         app.settings.removeAfterUpload = true
         ActivityScenario.launch(MainActivity::class.java).use {
             sendAndUpload()
@@ -128,8 +128,8 @@ class RemoveFromPhoneFlowTest {
 
             waitFor("Quartz necklace").performClick()
 
-            waitFor("Share photos").performScrollTo().assertIsNotEnabled()
-            waitFor("Its photos are on the share, not this phone").assertIsDisplayed()
+            waitFor("Share photos").performScrollTo().assertIsEnabled()
+            assertFalse(shown("Its photos are on the share, not this phone"))
         }
     }
 

@@ -16,6 +16,9 @@ import com.crystallistings.domain.editorTitle
 import com.crystallistings.domain.Listing
 import com.crystallistings.domain.ListingForm
 import com.crystallistings.domain.Listings
+import com.crystallistings.domain.RemoteFiles
+import com.crystallistings.domain.ShareDownload
+import com.crystallistings.domain.whyNoDownload
 import com.crystallistings.domain.ListingsView
 import com.crystallistings.domain.SaveResult
 import com.crystallistings.domain.Search
@@ -46,7 +49,10 @@ class ListingsViewModel(
     private val sendToShare: SendToShare? = null,
     /** Writes a thumbnail of a photo or video (the first file) into the second, for Remove from phone. */
     private val thumbnail: (File, File) -> Unit = ::writeThumbnail,
+    /** Opens the files on the share, to bring listings back from; null when the share isn't set up in Settings. */
+    private val shareFiles: () -> RemoteFiles? = { null },
 ) : ViewModel() {
+    private val download = ShareDownload(listings)
     private val photoChanges = Mutex()
     private val _view = MutableStateFlow<ListingsView?>(null)
     private val _sending = MutableStateFlow(emptyMap<String, Sending>())
@@ -102,6 +108,9 @@ class ListingsViewModel(
     /** Whether any of listing [id]'s full-size photos and videos are on the phone. */
     suspend fun onPhone(id: String): Boolean = withContext(io) { listings.onPhone(id) }
 
+    /** Whether every one of listing [id]'s full-size photos and videos is on the phone (none removed, or all back). */
+    suspend fun allOnPhone(id: String): Boolean = withContext(io) { listings.missingFromPhone(id).isEmpty() }
+
     /** What to show for listing [id]'s photos and videos: the files while on the phone, then their thumbnails. */
     suspend fun previewFiles(id: String): List<File> = withContext(io) { listings.previewFiles(id) }
 
@@ -121,6 +130,32 @@ class ListingsViewModel(
         }
         if (removed) refresh()
         return removed
+    }
+
+    /**
+     * Brings back from the share any of listing [id]'s full-size files that have left the phone; [onProgress] hears
+     * how many of how many are back. A listing with every file on the phone is left as it is, without going to the
+     * share. Returns null once every file is on the phone, otherwise why not, in plain words.
+     */
+    suspend fun bringBack(id: String, onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): String? {
+        return try {
+            withContext(io) {
+                val remote = shareFiles()
+                when {
+                    listings.missingFromPhone(id).isEmpty() -> null
+                    remote == null -> "Set up the share in Settings first"
+                    else -> {
+                        download.download(id, remote, onProgress)
+                        null
+                    }
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            Log.w(TAG, "Couldn't bring listing $id back from the share", e)
+            whyNoDownload(e)
+        }
     }
 
     /** Saves a new listing ([id] null) or changes one. */

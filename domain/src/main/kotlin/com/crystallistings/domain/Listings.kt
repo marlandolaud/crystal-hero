@@ -233,6 +233,28 @@ class Listings(
     /** Whether any of listing [id]'s full-size photos or videos are on the phone (not yet removed). */
     fun onPhone(id: String): Boolean = photoFiles(id).any { it.isFile }
 
+    /** The names of listing [id]'s photos and videos that aren't on the phone (removed once on the share), in order. */
+    fun missingFromPhone(id: String): List<String> {
+        val folder = existingFolder(id)
+        return readListing(folder).photos.filterNot { File(folder, it).isFile }
+    }
+
+    /**
+     * Puts listing [id]'s photo or video [name] back on the phone with what [write] writes into the file it is
+     * given: a hidden file in the listing's folder, moved into place only once written. If [write] fails, nothing
+     * is put back. The listing itself is unchanged.
+     */
+    fun putBack(id: String, name: String, write: (File) -> Unit) {
+        val folder = existingFolder(id)
+        val coming = File(folder, ".downloading-$name")
+        try {
+            write(coming)
+            Files.move(coming.toPath(), File(folder, name).toPath(), StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            coming.delete()
+        }
+    }
+
     /**
      * What to show for each of listing [id]'s photos and videos, in display order: the file itself while it is on
      * the phone, its thumbnail once removed. None if the listing isn't on the phone.

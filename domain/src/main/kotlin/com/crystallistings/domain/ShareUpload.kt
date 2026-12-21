@@ -2,6 +2,7 @@ package com.crystallistings.domain
 
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.time.Clock
 import java.time.temporal.ChronoUnit
 
@@ -16,6 +17,9 @@ interface RemoteFiles {
 
     /** Writes everything read [from] into the file at [path], replacing any file there. */
     fun write(path: String, from: InputStream)
+
+    /** Copies the file at [path] [into] the stream; throws if there is none. */
+    fun read(path: String, into: OutputStream)
 
     /** The size in bytes of the file at [path]; null if there is none. */
     fun size(path: String): Long?

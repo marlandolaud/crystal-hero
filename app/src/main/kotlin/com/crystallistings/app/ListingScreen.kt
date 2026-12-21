@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.OutlinedTextField
@@ -62,7 +63,9 @@ import java.io.File
  * when [onSendToShare] is given. Remove from phone, shown only when [onRemoveFromPhone] is given, asks first. With
  * [thumbnailsOnly] (its files have left the phone), [photos] are thumbnails, shown with nothing to edit or add.
  * Copy for posting copies the description as typed; Share photos ([onShare]) sends the files to another app, and is
- * off, saying why, while [whyNoShare] gives a reason.
+ * off, saying why, while [whyNoShare] gives a reason. While its files come back from the share ([downloading]: how
+ * many of how many are back), Share is off and says how far along; [downloadFailed] says why they couldn't be, with
+ * Try again, which shares again.
  * [snackbar] shows what went wrong.
  */
 @Composable
@@ -82,6 +85,8 @@ fun ListingScreen(
     onRemoveFromPhone: (() -> Unit)? = null,
     onShare: () -> Unit = {},
     whyNoShare: String? = null,
+    downloading: Pair<Int, Int>? = null,
+    downloadFailed: String? = null,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val clipboard = LocalClipboardManager.current
@@ -182,7 +187,7 @@ fun ListingScreen(
                 }
                 OutlinedButton(
                     onClick = onShare,
-                    enabled = whyNoShare == null,
+                    enabled = whyNoShare == null && downloading == null,
                     modifier = Modifier.weight(1f).height(46.dp),
                     shape = RoundedCornerShape(12.dp),
                 ) {
@@ -191,6 +196,24 @@ fun ListingScreen(
             }
             whyNoShare?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            downloading?.let { (done, total) ->
+                Text(
+                    if (total == 0) "Downloading from the share…" else "Downloading from the share · $done of $total",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (total == 0) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                } else {
+                    LinearProgressIndicator(progress = { done.toFloat() / total }, modifier = Modifier.fillMaxWidth())
+                }
+            }
+            downloadFailed?.let {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(it, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = onShare) { Text("Try again") }
+                }
             }
             if (onSendToShare != null) {
                 Button(

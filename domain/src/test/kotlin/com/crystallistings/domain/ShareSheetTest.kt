@@ -28,18 +28,12 @@ class ShareSheetTest {
     }
 
     @Test
-    fun `a listing with photos on the phone can be shared`() {
-        assertNull(whyNoShare(files = 1, onPhone = true))
+    fun `a listing with photos can be shared, on the phone or brought back from the share`() {
+        assertNull(whyNoShare(files = 1))
     }
 
     @Test
     fun `a listing with no photos can't be shared, and says to take some`() {
-        assertEquals("Take photos to share them", whyNoShare(files = 0, onPhone = true))
-        assertEquals("Take photos to share them", whyNoShare(files = 0, onPhone = false))
-    }
-
-    @Test
-    fun `a listing whose photos have left the phone can't be shared, and says where they are`() {
-        assertEquals("Its photos are on the share, not this phone", whyNoShare(files = 3, onPhone = false))
+        assertEquals("Take photos to share them", whyNoShare(files = 0))
     }
 }
