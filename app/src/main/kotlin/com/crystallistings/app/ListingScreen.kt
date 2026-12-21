@@ -50,7 +50,8 @@ import java.io.File
 /**
  * The new / edit listing form. [initial] fills the fields, [errors] says why the last save was refused,
  * [status] ("On phone", …) is shown once the listing exists, and [photos] are its photo files in order:
- * she reorders them with [onMovePhoto] (the file and its new position) and deletes one with [onDeletePhoto].
+ * she reorders them with [onMovePhoto] (the file and its new position) and deletes one with [onDeletePhoto];
+ * tapping a photo opens it in the editor ([onOpenPhoto]).
  * Take photos hands over what she typed, to be saved before the camera opens. [snackbar] shows what went wrong.
  */
 @Composable
@@ -64,6 +65,7 @@ fun ListingScreen(
     onTakePhotos: (ListingForm) -> Unit = {},
     onMovePhoto: (File, Int) -> Unit = { _, _ -> },
     onDeletePhoto: (File) -> Unit = {},
+    onOpenPhoto: (File) -> Unit = {},
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     var title by rememberSaveable { mutableStateOf(initial.title) }
@@ -133,7 +135,7 @@ fun ListingScreen(
                 supportingText = errors.price?.let { { Text(it) } },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             )
-            PhotoGrid(photos, onMove = onMovePhoto, onDelete = onDeletePhoto)
+            PhotoGrid(photos, onMove = onMovePhoto, onDelete = onDeletePhoto, onOpen = onOpenPhoto)
             OutlinedButton(
                 onClick = { onTakePhotos(ListingForm(title, description, price)) },
                 modifier = Modifier.fillMaxWidth().height(48.dp),

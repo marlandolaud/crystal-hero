@@ -51,6 +51,11 @@ class PhotoOrderFlowTest {
         return compose.onNodeWithText(text, substring)
     }
 
+    /** The editor opens on each photo taken: keep it as it is, back to the camera. */
+    private fun keepAsIs() {
+        waitFor("Keep as is").performClick()
+    }
+
     private fun waitForDescription(description: String): SemanticsNodeInteraction {
         compose.waitUntil(5_000) {
             compose.onAllNodes(hasContentDescription(description)).fetchSemanticsNodes().isNotEmpty()
@@ -78,6 +83,7 @@ class PhotoOrderFlowTest {
         compose.onNodeWithText("Take photos").performScrollTo().performClick()
         for (count in listOf("1 photo", "2 photos", "3 photos")) {
             waitForDescription("Take photo").performClick()
+            keepAsIs()
             waitFor("Saving to this listing · $count")
         }
         compose.onNodeWithText("Done").performClick()

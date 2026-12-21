@@ -16,7 +16,7 @@ import java.io.File
  * each video writes [videoBytes] when it is stopped.
  */
 class FakeCamera(
-    private val bytes: ByteArray = byteArrayOf(-1, -40, -1, -39),
+    var bytes: ByteArray = byteArrayOf(-1, -40, -1, -39),
     override val canFlip: Boolean = true,
 ) : ListingCamera {
     val shots = mutableListOf<Settings>()

@@ -4,6 +4,11 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.crystallistings.app.camera.ListingCamera
+import com.crystallistings.app.editor.EditorPhoto
+import com.crystallistings.app.editor.readPhoto
+import com.crystallistings.app.editor.writeEdit
+import com.crystallistings.domain.CropEdit
+import com.crystallistings.domain.editorTitle
 import com.crystallistings.domain.Listing
 import com.crystallistings.domain.ListingForm
 import com.crystallistings.domain.Listings
@@ -86,6 +91,31 @@ class ListingsViewModel(
         }
         if (files != null) refresh()
         return files
+    }
+
+    /** The editor's title for listing [id]'s photo [name], "Photo 2 of 5"; null if it isn't one of its photos. */
+    suspend fun editorTitle(id: String, name: String): String? =
+        withContext(io) { listings.get(id)?.photos?.let { editorTitle(it, name) } }
+
+    /** The photo [file], read for the editor; null if it can't be read. */
+    suspend fun openPhoto(file: File): EditorPhoto? = withContext(io) {
+        try {
+            readPhoto(file)
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            Log.w(TAG, "Couldn't open ${file.name}", e)
+            null
+        }
+    }
+
+    /**
+     * Saves [edit] over listing [id]'s photo [file]. With nothing changed the file is left as it is. Returns
+     * whether it is saved; if not, the original is unchanged.
+     */
+    suspend fun saveEdit(id: String, file: File, edit: CropEdit): Boolean {
+        if (!edit.edited) return true
+        return changePhotos(id, "save ${file.name}") {
+            listings.replacePhoto(id, file.name) { into -> writeEdit(file, edit, into) }
+        } != null
     }
 
     /**

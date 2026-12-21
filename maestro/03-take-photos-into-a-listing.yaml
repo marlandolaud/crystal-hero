@@ -26,6 +26,11 @@ appId: com.crystallistings.app
 - assertVisible: "Saving to this listing · 0 photos"
 - assertVisible: "Quartz necklace"
 - tapOn: "Take photo"
+# The editor opens on each photo; Keep as is goes back to the camera.
+- extendedWaitUntil:
+    visible: "Keep as is"
+    timeout: 15000
+- tapOn: "Keep as is"
 - extendedWaitUntil:
     visible: "Saving to this listing · 1 photo"
     timeout: 15000

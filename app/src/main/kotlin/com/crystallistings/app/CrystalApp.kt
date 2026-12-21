@@ -20,6 +20,7 @@ import com.crystallistings.domain.ListingsView
 import com.crystallistings.domain.SaveResult
 import com.crystallistings.domain.moved
 import com.crystallistings.app.camera.CameraRoute
+import com.crystallistings.app.editor.EditorRoute
 import androidx.compose.ui.platform.LocalContext
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +31,7 @@ private const val LISTINGS = "listings"
 private const val NEW_LISTING = "listing/new"
 private const val EDIT_LISTING = "listing/{id}"
 private const val CAMERA = "listing/{id}/camera"
+private const val EDITOR = "listing/{id}/photo/{name}"
 
 /** The app's screens and how she moves between them. */
 @Composable
@@ -110,6 +112,7 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                             viewModel.deletePhoto(id, file)
                         }
                     },
+                    onOpenPhoto = { file -> nav.navigate("listing/$id/photo/${file.name}") },
                     snackbar = snackbar,
                 )
             }
@@ -118,7 +121,19 @@ fun CrystalApp(viewModel: ListingsViewModel) {
             val id = checkNotNull(entry.arguments?.getString("id"))
             val context = LocalContext.current
             val camera = remember { (context.applicationContext as CrystalApplication).cameraFactory(context) }
-            CameraRoute(viewModel, id, camera, onDone = { nav.popBackStack() })
+            CameraRoute(
+                viewModel,
+                id,
+                camera,
+                onDone = { nav.popBackStack() },
+                // Each photo opens in the editor; Save or Keep as is comes back to the camera.
+                onPhotoTaken = { file -> nav.navigate("listing/$id/photo/${file.name}") },
+            )
+        }
+        composable(EDITOR) { entry ->
+            val id = checkNotNull(entry.arguments?.getString("id"))
+            val name = checkNotNull(entry.arguments?.getString("name"))
+            EditorRoute(viewModel, id, name, onDone = { nav.popBackStack() })
         }
     }
 }
@@ -135,6 +150,7 @@ private fun ListingFormRoute(
     onTakePhotos: (id: String) -> Unit,
     onMovePhoto: (File, Int) -> Unit = { _, _ -> },
     onDeletePhoto: (File) -> Unit = {},
+    onOpenPhoto: (File) -> Unit = {},
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val scope = rememberCoroutineScope()
@@ -168,6 +184,7 @@ private fun ListingFormRoute(
         onTakePhotos = { form -> save(form, onTakePhotos) },
         onMovePhoto = onMovePhoto,
         onDeletePhoto = onDeletePhoto,
+        onOpenPhoto = onOpenPhoto,
         snackbar = snackbar,
     )
 }

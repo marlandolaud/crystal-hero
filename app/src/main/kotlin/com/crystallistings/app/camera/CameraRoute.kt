@@ -60,7 +60,8 @@ private enum class Permission { Asking, Granted, Refused }
 
 /**
  * The camera for listing [id]: asks for camera permission (explaining why if it is refused), then saves
- * each shot into the listing through [viewModel]. [onDone] goes back to the listing.
+ * each shot into the listing through [viewModel]. [onPhotoTaken] is told of each photo once saved (to open it in
+ * the editor); [onDone] goes back to the listing.
  */
 @Composable
 fun CameraRoute(
@@ -69,6 +70,7 @@ fun CameraRoute(
     camera: ListingCamera,
     onDone: () -> Unit,
     videoSettings: VideoSettings = (LocalContext.current.applicationContext as CrystalApplication).videoSettings,
+    onPhotoTaken: (File) -> Unit = {},
 ) {
     val context = LocalContext.current
     fun granted() = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
@@ -87,7 +89,7 @@ fun CameraRoute(
     }
     when (permission) {
         Permission.Asking -> Box(Modifier.fillMaxSize().background(Color.Black))
-        Permission.Granted -> ShootingRoute(viewModel, id, camera, videoSettings, onDone)
+        Permission.Granted -> ShootingRoute(viewModel, id, camera, videoSettings, onDone, onPhotoTaken)
         Permission.Refused -> CameraPermissionScreen(
             onAllow = { ask.launch(Manifest.permission.CAMERA) },
             onOpenSettings = {
@@ -107,6 +109,7 @@ private fun ShootingRoute(
     camera: ListingCamera,
     videoSettings: VideoSettings,
     onDone: () -> Unit,
+    onPhotoTaken: (File) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -193,8 +196,10 @@ private fun ShootingRoute(
         shooting = true
         error = null
         scope.launch(Dispatchers.Main.immediate) {
-            show(viewModel.takePhoto(id, camera), "Couldn't take that photo. Try again.")
+            val taken = viewModel.takePhoto(id, camera)
+            show(taken, "Couldn't take that photo. Try again.")
             shooting = false
+            if (taken != null) lastShot?.let(onPhotoTaken)
         }
     }
 

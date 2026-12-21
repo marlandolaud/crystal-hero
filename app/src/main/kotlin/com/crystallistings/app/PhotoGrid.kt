@@ -4,6 +4,7 @@ import android.media.MediaMetadataRetriever
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +47,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -65,10 +67,16 @@ private val GridGap = 8.dp
 /**
  * The listing's photos and videos, four to a row as in docs/mockups/Listing: square thumbnails loaded by Coil,
  * numbered in [photos]' order. Holding one and dragging it moves it ([onMove] with its new position, on
- * letting go); its × deletes it once she confirms ([onDelete]). TalkBack gets the same as actions.
+ * letting go); its × deletes it once she confirms ([onDelete]). Tapping a photo (not a video) opens it in the
+ * editor ([onOpen]). TalkBack gets the same as actions.
  */
 @Composable
-internal fun PhotoGrid(photos: List<File>, onMove: (File, Int) -> Unit, onDelete: (File) -> Unit) {
+internal fun PhotoGrid(
+    photos: List<File>,
+    onMove: (File, Int) -> Unit,
+    onDelete: (File) -> Unit,
+    onOpen: (File) -> Unit = {},
+) {
     if (photos.isEmpty()) return
     // What the grid shows: photos, or while she drags, the order with the dragged one where it would land.
     var order by remember(photos) { mutableStateOf(photos) }
@@ -115,6 +123,14 @@ internal fun PhotoGrid(photos: List<File>, onMove: (File, Int) -> Unit, onDelete
                         order = photos
                     },
                 )
+            }.pointerInput(photos) {
+                // Watched on the whole grid too, beside the drag; a drag cancels the tap.
+                detectTapGestures { point ->
+                    tileAt(point.x, point.y, size.width.toFloat(), GridGap.toPx(), GRID_COLUMNS, photos.size)
+                        ?.let(order::get)
+                        ?.takeUnless { isVideo(it.name) }
+                        ?.let(onOpen)
+                }
             },
             verticalArrangement = Arrangement.spacedBy(GridGap),
         ) {
@@ -137,6 +153,7 @@ internal fun PhotoGrid(photos: List<File>, onMove: (File, Int) -> Unit, onDelete
                                     },
                                     onMove = { to -> onMove(file, to) },
                                     onDelete = { deleting = file.path },
+                                    onOpen = { onOpen(file) },
                                     modifier = Modifier.weight(1f),
                                 )
                             }
@@ -185,6 +202,7 @@ private fun GridTile(
     moves: List<Pair<String, Int>>,
     onMove: (Int) -> Unit,
     onDelete: () -> Unit,
+    onOpen: () -> Unit,
     modifier: Modifier,
 ) {
     val video = isVideo(file.name)
@@ -213,6 +231,13 @@ private fun GridTile(
             contentDescription = description,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().semantics {
+                // A photo opens in the editor; a video has nothing to open yet.
+                if (!video) {
+                    onClick("Edit") {
+                        onOpen()
+                        true
+                    }
+                }
                 // TalkBack can't hold and drag: it moves and deletes from the actions menu instead.
                 customActions = moves.map { (label, to) ->
                     CustomAccessibilityAction(label) {

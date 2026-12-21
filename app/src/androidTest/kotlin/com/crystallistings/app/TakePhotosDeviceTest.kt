@@ -68,6 +68,9 @@ class TakePhotosDeviceTest {
         compose.onNodeWithText("Saving to this listing · 0 photos").assertIsDisplayed()
         // Straight away, as she might: the camera may still be starting.
         compose.onNodeWithContentDescription("Take photo").performClick()
+        // The editor opens on it; she keeps it as it is.
+        waitFor(hasText("Photo 1 of 1"), timeoutMillis = 20_000)
+        compose.onNodeWithText("Keep as is").performClick()
         waitFor(hasText("Saving to this listing · 1 photo"), timeoutMillis = 20_000)
 
         val photo = crystals.walk().single { it.name == "01.jpg" }

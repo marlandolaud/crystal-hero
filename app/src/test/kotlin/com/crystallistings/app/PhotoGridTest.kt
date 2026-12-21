@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.crystallistings.domain.ListingForm
 import com.crystallistings.domain.FormErrors
@@ -36,6 +37,7 @@ class PhotoGridTest {
 
     private val moves = mutableListOf<Pair<File, Int>>()
     private val deletes = mutableListOf<File>()
+    private val opened = mutableListOf<File>()
 
     private fun show(photos: List<File> = listOf(one, two, three)) {
         compose.setContent {
@@ -48,6 +50,7 @@ class PhotoGridTest {
                 photos = photos,
                 onMovePhoto = { file, to -> moves += file to to },
                 onDeletePhoto = { deletes += it },
+                onOpenPhoto = { opened += it },
             )
         }
     }
@@ -218,5 +221,36 @@ class PhotoGridTest {
         }
 
         assertEquals(emptyList<Pair<File, Int>>(), moves)
+    }
+
+    @Test
+    fun tappingAPhotoOpensItInTheEditor() {
+        show()
+
+        compose.onNodeWithContentDescription("Photo 2").performScrollTo().performClick()
+
+        assertEquals(listOf(two), opened)
+    }
+
+    @Test
+    fun tappingAVideoOpensNothing() {
+        show()
+
+        compose.onNodeWithContentDescription("Video 3", substring = true).performScrollTo().performClick()
+
+        assertEquals(emptyList<File>(), opened)
+    }
+
+    @Test
+    fun talkBackOpensAPhotoInTheEditorAndOffersNothingForAVideo() {
+        show()
+
+        val photo = compose.onNodeWithContentDescription("Photo 1")
+        assertEquals("Edit", photo.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+        photo.performSemanticsAction(SemanticsActions.OnClick)
+        val video = compose.onNodeWithContentDescription("Video 3", substring = true).fetchSemanticsNode()
+
+        assertEquals(listOf(one), opened)
+        assertEquals(null, video.config.getOrNull(SemanticsActions.OnClick))
     }
 }

@@ -20,10 +20,20 @@ appId: com.crystallistings.app
 # Take photos sits above the keyboard either way.
 - tapOn: "Take photos"
 - tapOn: "Take photo"
+# The editor opens on each photo; Keep as is goes back to the camera.
+- extendedWaitUntil:
+    visible: "Keep as is"
+    timeout: 15000
+- tapOn: "Keep as is"
 - extendedWaitUntil:
     visible: "Saving to this listing · 1 photo"
     timeout: 15000
 - tapOn: "Take photo"
+# The editor opens on each photo; Keep as is goes back to the camera.
+- extendedWaitUntil:
+    visible: "Keep as is"
+    timeout: 15000
+- tapOn: "Keep as is"
 - extendedWaitUntil:
     visible: "Saving to this listing · 2 photos"
     timeout: 15000

@@ -135,6 +135,29 @@ class Listings(
         listing
     }
 
+    /**
+     * Replaces listing [id]'s photo [name] with what [write] writes into the file it is given: a hidden file
+     * beside the original, moved over it only once written. If [write] fails the original stays as it was.
+     * listing.json doesn't change: the photo keeps its name and place. Returns the listing.
+     */
+    fun replacePhoto(id: String, name: String, write: (File) -> Unit): Listing =
+        changePhoto(id, name) { folder, current ->
+            require(!isVideo(name)) { "$name is a video, not a photo" }
+            val edited = File.createTempFile(".editing-", ".${Shot.Photo.extension}", folder)
+            try {
+                write(edited)
+                Files.move(
+                    edited.toPath(),
+                    File(folder, name).toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE,
+                )
+            } finally {
+                edited.delete()
+            }
+            current
+        }
+
     /** Runs [change] on listing [id], read from its folder, once [name] is known to be one of its photos. */
     private fun changePhoto(id: String, name: String, change: (folder: File, current: Listing) -> Listing): Listing {
         val folder = existingFolder(id)

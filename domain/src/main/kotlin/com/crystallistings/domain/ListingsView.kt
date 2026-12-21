@@ -34,3 +34,13 @@ fun mediaCount(names: List<String>): String {
     val photoText = "$photos ${if (photos == 1) "photo" else "photos"}"
     return if (videos == 0) photoText else "$photoText, $videos ${if (videos == 1) "video" else "videos"}"
 }
+
+/**
+ * The crop editor's title for the photo [name] of a listing whose files are [names]: "Photo 2 of 5", counting
+ * photos only, in the listing's order. Null for a video, or a name that isn't there.
+ */
+fun editorTitle(names: List<String>, name: String): String? {
+    val photos = names.filterNot(::isVideo)
+    val position = photos.indexOf(name)
+    return if (position < 0) null else "Photo ${position + 1} of ${photos.size}"
+}

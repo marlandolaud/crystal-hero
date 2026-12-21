@@ -1,0 +1,43 @@
+# The crop editor: it opens on each photo taken (Photo 1 of 1), and on a photo tapped in the listing's grid.
+# Save comes back to the camera, Keep as is back to where she was. Dragging a handle is covered by
+# EditorDeviceTest, which checks the saved file.
+appId: com.crystallistings.app
+---
+- launchApp:
+    clearState: true
+    permissions:
+      camera: allow
+# Slow emulators sometimes show a system "isn't responding" dialog for another app
+# (often the launcher) over ours. Close it if it's there; it isn't part of this app.
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Close app"
+- tapOn: "New listing"
+- tapOn: "Title"
+- inputText: "Quartz necklace"
+# No hideKeyboard: with a hardware keyboard Gboard shows only a toolbar, and Back then leaves the form.
+- tapOn: "Take photos"
+- tapOn: "Take photo"
+- extendedWaitUntil:
+    visible: "Photo 1 of 1"
+    timeout: 15000
+- assertVisible: "Keep as is"
+- assertVisible: "Free"
+- tapOn: "1:1"
+- tapOn: "Rotate"
+- tapOn: "Flip"
+- tapOn: "Reset"
+- tapOn: "4:5"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "Saving to this listing · 1 photo"
+    timeout: 15000
+- tapOn: "Done"
+- scrollUntilVisible:
+    element: "Photos and video · 1"
+- tapOn: "Photo 1"
+- assertVisible: "Photo 1 of 1"
+- tapOn: "Keep as is"
+- assertVisible: "Photos and video · 1"

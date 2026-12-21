@@ -52,6 +52,11 @@ class PhotoFlowTest {
         return compose.onNodeWithText(text, substring)
     }
 
+    /** The editor opens on each photo taken: keep it as it is, back to the camera. */
+    private fun keepAsIs() {
+        waitFor("Keep as is").performClick()
+    }
+
     private fun waitForDescription(description: String): SemanticsNodeInteraction {
         compose.waitUntil(5_000) {
             compose.onAllNodes(hasContentDescription(description)).fetchSemanticsNodes().isNotEmpty()
@@ -99,8 +104,10 @@ class PhotoFlowTest {
         waitFor("Saving to this listing · 0 photos").assertIsDisplayed()
         compose.onNodeWithText("Quartz necklace").assertIsDisplayed()
         compose.onNodeWithContentDescription("Take photo").performClick()
+        keepAsIs()
         waitFor("Saving to this listing · 1 photo")
         compose.onNodeWithContentDescription("Take photo").performClick()
+        keepAsIs()
         waitFor("Saving to this listing · 2 photos")
         compose.onNodeWithContentDescription("Last photo").assertIsDisplayed()
 
@@ -119,6 +126,7 @@ class PhotoFlowTest {
         grantCamera()
         takePhotosIntoNew("Quartz necklace")
         waitForDescription("Take photo").performClick()
+        keepAsIs()
         waitFor("Saving to this listing · 1 photo")
         compose.onNodeWithText("Done").performClick()
         waitForDescription("Photo 1")
@@ -144,12 +152,14 @@ class PhotoFlowTest {
         grantCamera()
         takePhotosIntoNew("Quartz necklace")
         waitForDescription("Take photo").performClick()
+        keepAsIs()
         waitFor("Saving to this listing · 1 photo")
         compose.onNodeWithText("Done").performClick()
         waitForDescription("Photo 1")
 
         compose.onNodeWithText("Take photos").performScrollTo().performClick()
         waitForDescription("Take photo").performClick()
+        keepAsIs()
         waitFor("Saving to this listing · 2 photos")
         compose.onNodeWithContentDescription("Close camera").performClick()
 
@@ -167,6 +177,7 @@ class PhotoFlowTest {
         compose.onNodeWithContentDescription("Flash auto").assertIsDisplayed()
         compose.onNodeWithContentDescription("Switch camera").performClick()
         compose.onNodeWithContentDescription("Take photo").performClick()
+        keepAsIs()
         waitFor("Saving to this listing · 1 photo")
 
         assertEquals(listOf(FakeCamera.Settings(Lens.Front, Flash.Auto)), camera.shots)
