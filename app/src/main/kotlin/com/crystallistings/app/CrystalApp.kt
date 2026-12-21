@@ -1,9 +1,11 @@
 package com.crystallistings.app
 
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -16,6 +18,7 @@ import com.crystallistings.domain.Listing
 import com.crystallistings.domain.ListingForm
 import com.crystallistings.domain.ListingsView
 import com.crystallistings.domain.SaveResult
+import com.crystallistings.domain.moved
 import com.crystallistings.app.camera.CameraRoute
 import androidx.compose.ui.platform.LocalContext
 import java.io.File
@@ -61,6 +64,24 @@ fun CrystalApp(viewModel: ListingsViewModel) {
             val id = checkNotNull(entry.arguments?.getString("id"))
             var listing by remember(id) { mutableStateOf<Listing?>(null) }
             var photos by remember(id) { mutableStateOf(emptyList<File>()) }
+            val scope = rememberCoroutineScope()
+            val snackbar = remember { SnackbarHostState() }
+            var changes by remember(id) { mutableIntStateOf(0) }
+            /**
+             * Shows [shown] straight away (if any), then the files [change] leaves; if it couldn't be done, the
+             * files as they are on the phone, and why.
+             */
+            fun changePhotos(shown: List<File>?, failed: String, change: suspend () -> List<File>?) {
+                shown?.let { photos = it }
+                val mine = ++changes
+                // Main thread: Compose state is touched once the change is done.
+                scope.launch(Dispatchers.Main.immediate) {
+                    val files = change() ?: viewModel.photoFiles(id).also { scope.launch { snackbar.showSnackbar(failed) } }
+                    // Only the latest change's files are shown: an earlier one finishing late would undo a later
+                    // move on screen for a moment.
+                    if (mine == changes) photos = files
+                }
+            }
             LaunchedEffect(id) {
                 // On the main thread throughout: navigation and Compose state are touched between the loads.
                 withContext(Dispatchers.Main.immediate) {
@@ -78,6 +99,18 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                     photos = photos,
                     onDone = { nav.popBackStack() },
                     onTakePhotos = { nav.navigate("listing/$id/camera") },
+                    onMovePhoto = { file, to ->
+                        // Shown in its new place at once, so the grid doesn't jump back while it is saved.
+                        changePhotos(photos.moved(file, to), "Couldn't move that ${kindOf(file)}. Try again.") {
+                            viewModel.movePhoto(id, file, to)
+                        }
+                    },
+                    onDeletePhoto = { file ->
+                        changePhotos(null, "Couldn't delete that ${kindOf(file)}. Try again.") {
+                            viewModel.deletePhoto(id, file)
+                        }
+                    },
+                    snackbar = snackbar,
                 )
             }
         }
@@ -100,6 +133,9 @@ private fun ListingFormRoute(
     photos: List<File>,
     onDone: () -> Unit,
     onTakePhotos: (id: String) -> Unit,
+    onMovePhoto: (File, Int) -> Unit = { _, _ -> },
+    onDeletePhoto: (File) -> Unit = {},
+    snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val scope = rememberCoroutineScope()
     var errors by remember { mutableStateOf(FormErrors()) }
@@ -130,6 +166,9 @@ private fun ListingFormRoute(
         onBack = onDone,
         // Take photos saves what she typed first, so the camera has a listing folder to save into.
         onTakePhotos = { form -> save(form, onTakePhotos) },
+        onMovePhoto = onMovePhoto,
+        onDeletePhoto = onDeletePhoto,
+        snackbar = snackbar,
     )
 }
 

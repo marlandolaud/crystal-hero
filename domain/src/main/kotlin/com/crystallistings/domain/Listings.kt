@@ -107,6 +107,42 @@ class Listings(
         return listing
     }
 
+    /**
+     * Moves listing [id]'s photo or video [name] to position [to] (0 is the cover). Only the order in
+     * listing.json changes: files keep their names.
+     */
+    fun movePhoto(id: String, name: String, to: Int): Listing = changePhoto(id, name) { folder, current ->
+        require(to in current.photos.indices) { "No position $to among listing $id's ${current.photos.size} photos" }
+        current.copy(photos = current.photos.moved(name, to)).also { save(it, folder) }
+    }
+
+    /**
+     * Deletes listing [id]'s photo or video [name] from listing.json and the folder. The file is first set
+     * aside under a hidden name, so a failed save puts it back, and once saved nothing can bring it back.
+     */
+    fun deletePhoto(id: String, name: String): Listing = changePhoto(id, name) { folder, current ->
+        val file = File(folder, name)
+        val aside = File(folder, ".deleting-$name")
+        if (file.exists()) Files.move(file.toPath(), aside.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        val listing = current.copy(photos = current.photos - name)
+        try {
+            save(listing, folder)
+        } catch (e: Exception) {
+            if (aside.exists()) Files.move(aside.toPath(), file.toPath())
+            throw e
+        }
+        aside.delete()
+        listing
+    }
+
+    /** Runs [change] on listing [id], read from its folder, once [name] is known to be one of its photos. */
+    private fun changePhoto(id: String, name: String, change: (folder: File, current: Listing) -> Listing): Listing {
+        val folder = existingFolder(id)
+        val current = readListing(folder)
+        require(name in current.photos) { "$name is not one of listing $id's photos" }
+        return change(folder, current)
+    }
+
     /** Every listing, newest first, as the Listings screen shows them. */
     fun summaries(): List<ListingSummary> {
         val folders = listingFolders().associateBy { idOfFolder(it.name) }
@@ -181,3 +217,6 @@ class Listings(
     private fun listingFolders(): List<File> =
         root.listFiles().orEmpty().flatMap { year -> year.listFiles().orEmpty().filter { it.isDirectory } }
 }
+
+/** This list with [item] taken out and put back in at [to], as when she moves a photo. */
+fun <T> List<T>.moved(item: T, to: Int): List<T> = (this - item).toMutableList().apply { add(to, item) }

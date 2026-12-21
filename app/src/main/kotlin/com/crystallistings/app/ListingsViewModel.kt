@@ -18,6 +18,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -28,6 +30,7 @@ class ListingsViewModel(
     private val listings: Listings,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
+    private val photoChanges = Mutex()
     private val _view = MutableStateFlow<ListingsView?>(null)
 
     /** What the Listings screen shows; null until the index has been read. */
@@ -51,6 +54,39 @@ class ListingsViewModel(
 
     /** Listing [id]'s photo and video files, in display order. */
     suspend fun photoFiles(id: String): List<File> = withContext(io) { listings.photoFiles(id) }
+
+    /**
+     * Moves listing [id]'s photo or video [file] to position [to] (0 is the cover). Returns the listing's files
+     * in their new order, or null if the order couldn't be saved (then it is unchanged).
+     */
+    suspend fun movePhoto(id: String, file: File, to: Int): List<File>? =
+        changePhotos(id, "move ${file.name}") { listings.movePhoto(id, file.name, to) }
+
+    /**
+     * Deletes listing [id]'s photo or video [file], from listing.json and the folder. Returns the listing's
+     * files left, or null if it couldn't be deleted (then it is still there).
+     */
+    suspend fun deletePhoto(id: String, file: File): List<File>? =
+        changePhotos(id, "delete ${file.name}") { listings.deletePhoto(id, file.name) }
+
+    /** Runs [change] on listing [id]'s photos, one change at a time, so none is lost to another. */
+    private suspend fun changePhotos(id: String, what: String, change: () -> Unit): List<File>? {
+        val files = photoChanges.withLock {
+            try {
+                withContext(io) {
+                    change()
+                    listings.photoFiles(id)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                Log.w(TAG, "Couldn't $what in listing $id", e)
+                null
+            }
+        }
+        if (files != null) refresh()
+        return files
+    }
 
     /**
      * Takes one photo with [camera] into listing [id] as its next numbered file. Returns the listing with

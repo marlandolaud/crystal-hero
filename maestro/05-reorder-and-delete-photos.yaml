@@ -1,0 +1,45 @@
+# Deleting a photo from a listing: it asks first, Cancel keeps it, Delete removes it, and Listings shows the
+# new count. Reordering by hold-and-drag is covered by PhotoOrderDeviceTest: Maestro can't hold then drag.
+appId: com.crystallistings.app
+---
+- launchApp:
+    clearState: true
+    permissions:
+      camera: allow
+# Slow emulators sometimes show a system "isn't responding" dialog for another app
+# (often the launcher) over ours. Close it if it's there; it isn't part of this app.
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Close app"
+- tapOn: "New listing"
+- tapOn: "Title"
+- inputText: "Quartz necklace"
+# No hideKeyboard: with a hardware keyboard Gboard shows only a toolbar, and Back then leaves the form.
+# Take photos sits above the keyboard either way.
+- tapOn: "Take photos"
+- tapOn: "Take photo"
+- extendedWaitUntil:
+    visible: "Saving to this listing · 1 photo"
+    timeout: 15000
+- tapOn: "Take photo"
+- extendedWaitUntil:
+    visible: "Saving to this listing · 2 photos"
+    timeout: 15000
+- tapOn: "Done"
+- scrollUntilVisible:
+    element: "Photos and video · 2"
+- assertVisible: "Hold and drag to reorder"
+- tapOn: "Delete photo 2"
+- assertVisible: "Delete photo 2\\?"
+- tapOn: "Cancel"
+- assertNotVisible: "Delete photo 2\\?"
+- assertVisible: "Photo 2"
+- tapOn: "Delete photo 2"
+- tapOn: "Delete"
+- assertVisible: "Photos and video · 1"
+- assertNotVisible: "Photo 2"
+- tapOn: "Back"
+- assertVisible: ".*1 photo"
+- assertVisible: "Cover of Quartz necklace"
