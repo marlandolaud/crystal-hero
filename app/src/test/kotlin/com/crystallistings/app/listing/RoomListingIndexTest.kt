@@ -6,6 +6,9 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.crystallistings.domain.Listing
 import com.crystallistings.domain.ListingStatus
+import com.crystallistings.domain.Platform
+import com.crystallistings.domain.Sale
+import java.time.LocalDate
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -59,6 +62,35 @@ class RoomListingIndexTest {
         index.put(typed)
 
         assertEquals(setOf(linked, typed), index.all().toSet())
+    }
+
+    @Test
+    fun keepsASaleExactly() {
+        val sale = Sale(
+            date = LocalDate.parse("2026-12-20"),
+            platform = Platform.FacebookMarketplace,
+            price = BigDecimal("24.00"),
+            shippingCharged = BigDecimal("5.5"),
+            fees = BigDecimal("3.10"),
+            shippingPaid = BigDecimal.ZERO,
+        )
+        val sold = quartz.copy(sale = sale)
+        index.put(sold)
+        index.put(citrine)
+
+        assertEquals(setOf(sold, citrine), index.all().toSet())
+    }
+
+    @Test
+    fun removingAListingTakesOnlyItOut() {
+        index.put(quartz)
+        index.put(citrine)
+
+        index.remove(quartz.id)
+        index.remove("zzzz")
+
+        assertEquals(listOf(citrine), index.all())
+        assertEquals(emptyList<Listing>(), index.search("quartz"))
     }
 
     @Test

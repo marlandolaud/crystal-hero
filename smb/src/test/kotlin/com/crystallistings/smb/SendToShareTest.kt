@@ -280,5 +280,8 @@ class SendToShareTest {
             byId.clear()
             listings.forEach(::put)
         }
+        override fun remove(id: String) {
+            byId.remove(id)
+        }
     }
 }

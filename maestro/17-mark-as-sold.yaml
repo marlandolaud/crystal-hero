@@ -1,0 +1,67 @@
+# Mark as sold: the form shows net payout and profit as she types, the listing then shows its sale, Listings shows
+# it as Sold under the Sold chip, and Delete listing on an unsold listing asks whether it sold, then whether to keep it.
+appId: com.crystallistings.app
+---
+- launchApp:
+    clearState: true
+# Slow emulators sometimes show a system "isn't responding" dialog for another app
+# (often the launcher) over ours. Close it if it's there; it isn't part of this app.
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Close app"
+- tapOn: "New listing"
+- tapOn: "Title"
+- inputText: "Quartz necklace"
+- hideKeyboard
+- tapOn: "Price"
+- inputText: "24"
+- hideKeyboard
+- tapOn: "Cost"
+- inputText: "8"
+- hideKeyboard
+- tapOn: "Save"
+- tapOn: "Quartz necklace"
+- scrollUntilVisible:
+    element: "Mark as sold"
+    centerElement: true
+- tapOn: "Mark as sold"
+- assertVisible: "Net payout \\$24.00"
+- assertVisible: "Profit \\$16.00"
+- tapOn: "Platform fees"
+- inputText: "3"
+- hideKeyboard
+- assertVisible: "Net payout \\$21.00"
+- assertVisible: "Profit \\$13.00"
+- tapOn: "Save"
+- scrollUntilVisible:
+    element: "Sold .* on Depop"
+    centerElement: true
+- assertVisible: "Net payout \\$21.00 · Profit \\$13.00"
+- scrollUntilVisible:
+    element: "Back"
+    direction: UP
+- tapOn: "Back"
+- tapOn:
+    text: "Sold"
+    index: 0
+- assertVisible: "Quartz necklace"
+# An unsold listing: Delete listing asks first, and keeping it leaves it be.
+- tapOn: "All"
+- tapOn: "New listing"
+- tapOn: "Title"
+- inputText: "Amethyst ring"
+- hideKeyboard
+- tapOn: "Save"
+- tapOn: "Amethyst ring"
+- scrollUntilVisible:
+    element: "Delete listing"
+    centerElement: true
+- tapOn: "Delete listing"
+- assertVisible: "Was it sold\\?"
+- tapOn: "No"
+- assertVisible: "Keep it to post later\\?"
+- tapOn: "Delete it"
+- assertVisible: "Quartz necklace"
+- assertNotVisible: "Amethyst ring"

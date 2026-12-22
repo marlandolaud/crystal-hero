@@ -40,7 +40,13 @@ import com.crystallistings.domain.PurchaseChoice
 import com.crystallistings.domain.PurchaseErrors
 import com.crystallistings.domain.PurchaseForm
 import com.crystallistings.domain.PurchaseResult
+import com.crystallistings.domain.Sale
+import com.crystallistings.domain.SaleErrors
+import com.crystallistings.domain.SaleForm
+import com.crystallistings.domain.SaleResult
 import com.crystallistings.domain.SaveResult
+import com.crystallistings.domain.SoldSummary
+import com.crystallistings.domain.soldSummary
 import com.crystallistings.domain.Sending
 import com.crystallistings.domain.ShareRebuild
 import com.crystallistings.domain.moved
@@ -60,6 +66,7 @@ private const val SETTINGS = "settings"
 private const val MONEY = "money"
 private const val ADD_PURCHASE = "money/add"
 private const val NEW_PURCHASE_FOR_LISTING = "listing/purchase/new"
+private const val SALE = "listing/{id}/sale"
 
 /** Where New bulk purchase leaves the id of the purchase she logged, for the listing screen it goes back to. */
 private const val NEW_PURCHASE = "newPurchase"
@@ -206,7 +213,7 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                     onNewPurchase = { nav.navigate(NEW_PURCHASE_FOR_LISTING) },
                     id,
                     it.toForm(),
-                    status = inFlight?.label ?: it.status.label,
+                    status = inFlight?.label ?: it.statusLabel,
                     photos = photos,
                     onDone = { nav.popBackStack() },
                     onTakePhotos = { nav.navigate("listing/$id/camera") },
@@ -271,8 +278,29 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                     downloading = downloading,
                     downloadFailed = downloadFailed,
                     snackbar = snackbar,
+                    // Coming back, this screen reads the listing again, with the sale as it now is.
+                    onMarkSold = { nav.navigate("listing/$id/sale") },
+                    sold = it.sale?.let { sale -> soldSummary(sale, it.cost, LocalDate.now()) },
+                    // Not while it is on its way to the share: the send would be left with nothing to send. Nor once
+                    // sold: its sale is a record to keep, so she undoes it first.
+                    onDelete = if (it.sale != null || (inFlight != null && inFlight !is Sending.Failed)) null else {
+                        {
+                            // Main thread: navigation and the snackbar are touched once it is gone.
+                            scope.launch(Dispatchers.Main.immediate) {
+                                if (viewModel.delete(id)) {
+                                    nav.popBackStack()
+                                } else {
+                                    snackbar.showSnackbar("Couldn't delete it. Try again.")
+                                }
+                            }
+                        }
+                    },
                 )
             }
+        }
+        composable(SALE) { entry ->
+            val id = checkNotNull(entry.arguments?.getString("id"))
+            SaleRoute(viewModel, id, onDone = { nav.popBackStack() })
         }
         composable(CAMERA) { entry ->
             val id = checkNotNull(entry.arguments?.getString("id"))
@@ -327,6 +355,11 @@ private fun ListingFormRoute(
     /** Why its files couldn't be brought back from the share. */
     downloadFailed: String? = null,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
+    /** Opens Mark as sold for the saved listing (by id); none for a new listing. */
+    onMarkSold: ((id: String) -> Unit)? = null,
+    sold: SoldSummary? = null,
+    /** Deletes the listing, once she has said it didn't sell and isn't to be kept; none when it can't be now. */
+    onDelete: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     var errors by remember { mutableStateOf(FormErrors()) }
@@ -388,8 +421,84 @@ private fun ListingFormRoute(
         purchases = purchases,
         onNewPurchase = onNewPurchase,
         newPurchase = newPurchase,
+        // What she typed is saved first, so the sale is asked for with the price and cost she sees.
+        onMarkSold = onMarkSold?.let { open -> { form -> save(form) { open(it); true } } },
+        sold = sold,
+        onDelete = onDelete,
     )
 }
+
+/**
+ * Mark as sold (or Edit sale, once it is sold) for listing [id], saving through [viewModel]: closes once saved or
+ * undone, or shows why it couldn't be saved. Back closes it, changing nothing.
+ */
+@Composable
+private fun SaleRoute(viewModel: ListingsViewModel, id: String, onDone: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var listing by remember(id) { mutableStateOf<Listing?>(null) }
+    var errors by remember { mutableStateOf(SaleErrors()) }
+    var saving by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(id) {
+        withContext(Dispatchers.Main.immediate) {
+            listing = viewModel.load(id)
+            if (listing == null) onDone()
+        }
+    }
+    /** Runs [change] once at a time, on the main thread, as navigation and Compose state are touched after it. */
+    fun once(change: suspend () -> Unit) {
+        if (saving) return
+        saving = true
+        scope.launch(Dispatchers.Main.immediate) { change() }
+    }
+    listing?.let {
+        val sale = it.sale
+        SaleScreen(
+            initial = sale?.toForm() ?: SaleForm(date = LocalDate.now().toString(), price = it.price?.toPlainString().orEmpty()),
+            cost = it.cost,
+            errors = errors,
+            problem = problem,
+            onSave = { form ->
+                once {
+                    when (val result = viewModel.markSold(id, form)) {
+                        is SaleResult.Saved -> onDone()
+                        is SaleResult.Invalid -> {
+                            errors = result.errors
+                            problem = null
+                            saving = false
+                        }
+                        null -> {
+                            problem = "Couldn't save the sale. Try again."
+                            saving = false
+                        }
+                    }
+                }
+            },
+            onBack = onDone,
+            onUndo = if (sale == null) null else {
+                {
+                    once {
+                        if (viewModel.undoSale(id)) {
+                            onDone()
+                        } else {
+                            problem = "Couldn't undo the sale. Try again."
+                            saving = false
+                        }
+                    }
+                }
+            },
+        )
+    }
+}
+
+private fun Sale.toForm() = SaleForm(
+    date = date.toString(),
+    platform = platform,
+    price = price.toPlainString(),
+    shippingCharged = shippingCharged.toPlainString(),
+    fees = fees.toPlainString(),
+    shippingPaid = shippingPaid.toPlainString(),
+)
 
 private fun Listing.toForm() =
     ListingForm(title, description, price?.toPlainString().orEmpty(), purchaseId, cost?.toPlainString().orEmpty())

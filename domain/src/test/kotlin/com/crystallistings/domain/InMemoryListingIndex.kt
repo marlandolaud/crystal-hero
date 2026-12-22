@@ -24,4 +24,8 @@ class InMemoryListingIndex : ListingIndex {
         byId.clear()
         listings.forEach { put(it) }
     }
+
+    override fun remove(id: String) {
+        byId.remove(id)
+    }
 }

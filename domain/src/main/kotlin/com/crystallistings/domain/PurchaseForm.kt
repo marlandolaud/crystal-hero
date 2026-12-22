@@ -59,7 +59,7 @@ private val wholeNumber = Regex("\\d{1,6}")
 private val isoDate = DateTimeFormatter.ofPattern("uuuu-MM-dd").withResolverStyle(ResolverStyle.STRICT)
 
 /** [typed] as an amount: blank is null, a plain amount like 24 or $24.50 its value, anything else an error. */
-private fun amount(typed: String): Result<BigDecimal?> {
+internal fun amount(typed: String): Result<BigDecimal?> {
     val text = typed.trim().removePrefix("$").trim()
     return when {
         text.isEmpty() -> Result.success(null)
@@ -71,7 +71,7 @@ private fun amount(typed: String): Result<BigDecimal?> {
 private fun pieces(typed: String): Int? =
     typed.trim().takeIf(wholeNumber::matches)?.toInt()?.takeIf { it >= 1 }
 
-private fun date(typed: String): LocalDate? =
+internal fun date(typed: String): LocalDate? =
     try {
         LocalDate.parse(typed.trim(), isoDate)
     } catch (e: DateTimeParseException) {

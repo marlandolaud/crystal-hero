@@ -14,6 +14,9 @@ import androidx.room.Transaction
 import com.crystallistings.domain.Listing
 import com.crystallistings.domain.ListingIndex
 import com.crystallistings.domain.ListingStatus
+import com.crystallistings.domain.Platform
+import com.crystallistings.domain.Sale
+import java.time.LocalDate
 import java.time.Instant
 import java.util.Locale
 
@@ -33,6 +36,15 @@ data class ListingRow(
     val purchaseId: String? = null,
     /** Exact decimal text of what it cost her, e.g. "8.00"; null when there is no cost. */
     val cost: String? = null,
+    /** The day it sold, year first; null while unsold, as are the other sale columns. */
+    val saleDate: String? = null,
+    /** Its sale's platform as listing.json spells it, e.g. "depop". */
+    val salePlatform: String? = null,
+    /** Exact decimal text of the sale's amounts, e.g. "24.00". */
+    val salePrice: String? = null,
+    val saleShippingCharged: String? = null,
+    val saleFees: String? = null,
+    val saleShippingPaid: String? = null,
 )
 
 /** Full-text search over the listings' titles and descriptions; Room keeps it in step with [ListingRow]. */
@@ -55,6 +67,9 @@ interface ListingDao {
     @Query("DELETE FROM listings")
     fun clear()
 
+    @Query("DELETE FROM listings WHERE id = :id")
+    fun remove(id: String)
+
     @Transaction
     fun replaceAll(rows: List<ListingRow>) {
         clear()
@@ -62,7 +77,7 @@ interface ListingDao {
     }
 }
 
-@Database(entities = [ListingRow::class, ListingFtsRow::class], version = 3, exportSchema = false)
+@Database(entities = [ListingRow::class, ListingFtsRow::class], version = 4, exportSchema = false)
 abstract class ListingDatabase : RoomDatabase() {
     abstract fun listings(): ListingDao
 }
@@ -82,6 +97,8 @@ class RoomListingIndex(private val dao: ListingDao) : ListingIndex {
     }
 
     override fun replaceAll(listings: List<Listing>) = dao.replaceAll(listings.map { it.toRow() })
+
+    override fun remove(id: String) = dao.remove(id)
 }
 
 private val notWordCharacters = Regex("[^\\p{L}\\p{N}]+")
@@ -96,6 +113,12 @@ private fun Listing.toRow() = ListingRow(
     status = status.json,
     purchaseId = purchaseId,
     cost = cost?.toPlainString(),
+    saleDate = sale?.date?.toString(),
+    salePlatform = sale?.platform?.json,
+    salePrice = sale?.price?.toPlainString(),
+    saleShippingCharged = sale?.shippingCharged?.toPlainString(),
+    saleFees = sale?.fees?.toPlainString(),
+    saleShippingPaid = sale?.shippingPaid?.toPlainString(),
 )
 
 private fun ListingRow.toListing() = Listing(
@@ -108,4 +131,14 @@ private fun ListingRow.toListing() = Listing(
     status = ListingStatus.fromJson(status),
     purchaseId = purchaseId,
     cost = cost?.toBigDecimal(),
+    sale = saleDate?.let { date ->
+        Sale(
+            date = LocalDate.parse(date),
+            platform = Platform.fromJson(checkNotNull(salePlatform)),
+            price = checkNotNull(salePrice).toBigDecimal(),
+            shippingCharged = checkNotNull(saleShippingCharged).toBigDecimal(),
+            fees = checkNotNull(saleFees).toBigDecimal(),
+            shippingPaid = checkNotNull(saleShippingPaid).toBigDecimal(),
+        )
+    },
 )

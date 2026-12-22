@@ -18,7 +18,12 @@ data class Listing(
     val purchaseId: String? = null,
     /** What it cost her: a piece of [purchaseId], or what she typed; null when she gave no cost. */
     val cost: BigDecimal? = null,
-)
+    /** What it sold for; null while it is unsold. */
+    val sale: Sale? = null,
+) {
+    /** How the screens show where it stands: Sold once sold, wherever it is kept; otherwise where it is kept. */
+    val statusLabel: String get() = if (sale != null) SOLD else status.label
+}
 
 /** Where a listing is kept: [json] is how listing.json spells it, [label] how the screens show it. */
 enum class ListingStatus(val json: String, val label: String) {
@@ -43,4 +48,7 @@ interface ListingIndex {
     fun search(text: String): List<Listing>
 
     fun replaceAll(listings: List<Listing>)
+
+    /** Takes listing [id] out of the index; nothing happens if it isn't there. */
+    fun remove(id: String)
 }

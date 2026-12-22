@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import com.crystallistings.domain.FormErrors
 import com.crystallistings.domain.ListingForm
 import com.crystallistings.domain.PurchaseChoice
+import com.crystallistings.domain.SoldSummary
 import com.crystallistings.domain.dollars
 import java.io.File
 
@@ -77,6 +78,10 @@ import java.io.File
  * From bulk purchase offers [purchases] (newest first): picking one shows its piece cost read-only; Not from a bulk
  * purchase lets her type the cost; New bulk purchase ([onNewPurchase]) logs one, and once [newPurchase] names it, it
  * is picked.
+ * Once saved, Mark as sold ([onMarkSold]) hands over what she typed, to be saved before the sale is asked for; a sold
+ * listing shows its sale ([sold]) with Edit sale in its place. Delete listing ([onDelete], never given for a sold
+ * listing) first asks whether it sold (yes goes to Mark as sold), then whether to keep it to post later, and only then
+ * deletes it.
  * [snackbar] shows what went wrong.
  */
 @Composable
@@ -102,6 +107,9 @@ fun ListingScreen(
     purchases: List<PurchaseChoice> = emptyList(),
     onNewPurchase: () -> Unit = {},
     newPurchase: String? = null,
+    onMarkSold: ((ListingForm) -> Unit)? = null,
+    sold: SoldSummary? = null,
+    onDelete: (() -> Unit)? = null,
 ) {
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
@@ -109,6 +117,7 @@ fun ListingScreen(
     var description by rememberSaveable { mutableStateOf(initial.description) }
     var price by rememberSaveable { mutableStateOf(initial.price) }
     var askingToRemove by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(DeleteStep.None) }
     var purchaseId by rememberSaveable { mutableStateOf(initial.purchaseId) }
     // Only a cost she typed: a linked listing's is its purchase's, not one to carry over if she unlinks it.
     var cost by rememberSaveable { mutableStateOf(if (initial.purchaseId == null) initial.cost else "") }
@@ -256,9 +265,35 @@ fun ListingScreen(
                     Text("Remove from phone", fontWeight = FontWeight.SemiBold)
                 }
             }
+            if (onMarkSold != null) {
+                sold?.let {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(it.sold, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text(it.figures, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                OutlinedButton(
+                    onClick = { onMarkSold(form()) },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.5.dp, Lavender),
+                ) {
+                    Text(if (sold == null) "Mark as sold" else "Edit sale", fontWeight = FontWeight.SemiBold)
+                }
+            }
+            if (onDelete != null) {
+                TextButton(
+                    onClick = { deleting = DeleteStep.WasItSold },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Delete listing", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                }
+            }
             Spacer(Modifier.padding(top = 8.dp))
         }
     }
+
+    if (onDelete != null) DeleteDialogs(deleting, { deleting = it }, onDelete, onMarkSold = { onMarkSold?.invoke(form()) })
 
     if (askingToRemove && onRemoveFromPhone != null) {
         AlertDialog(
@@ -352,5 +387,36 @@ private fun PieceCost(cost: String, modifier: Modifier) {
         Surface(color = ReadOnlyFill, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
             Text(cost, Modifier.padding(horizontal = 14.dp, vertical = 12.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = ReadOnlyText)
         }
+    }
+}
+
+/** Where Delete listing has got to: which question is up, if any. */
+private enum class DeleteStep { None, WasItSold, KeepIt }
+
+/** Delete listing's questions, at [step]: Was it sold? (yes: [onMarkSold]), then Keep it to post later? (no: [onDelete]). */
+@Composable
+private fun DeleteDialogs(step: DeleteStep, onStep: (DeleteStep) -> Unit, onDelete: () -> Unit, onMarkSold: () -> Unit) {
+    fun then(next: DeleteStep, action: () -> Unit = {}) = { onStep(next); action() }
+    val dismiss = { onStep(DeleteStep.None) }
+    when (step) {
+        DeleteStep.None -> Unit
+        DeleteStep.WasItSold -> AlertDialog(
+            onDismissRequest = dismiss,
+            title = { Text("Was it sold?") },
+            text = { Text("If it sold, record the sale instead, so it counts in your totals.") },
+            confirmButton = { TextButton(onClick = then(DeleteStep.None, onMarkSold)) { Text("Yes, mark as sold") } },
+            dismissButton = { TextButton(onClick = then(DeleteStep.KeepIt)) { Text("No") } },
+        )
+        DeleteStep.KeepIt -> AlertDialog(
+            onDismissRequest = dismiss,
+            title = { Text("Keep it to post later?") },
+            text = { Text("Keeping it leaves it as it is. Deleting it removes it and its photos from this phone.") },
+            confirmButton = { TextButton(onClick = dismiss) { Text("Keep it") } },
+            dismissButton = {
+                TextButton(onClick = then(DeleteStep.None, onDelete)) {
+                    Text("Delete it", color = MaterialTheme.colorScheme.error)
+                }
+            },
+        )
     }
 }

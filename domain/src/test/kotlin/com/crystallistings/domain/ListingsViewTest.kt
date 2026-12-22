@@ -16,8 +16,8 @@ class ListingsViewTest {
     }
 
     @Test
-    fun `the chips read All, On phone and On share, in that order`() {
-        assertEquals(listOf("All", "On phone", "On share"), StatusFilter.entries.map { it.label })
+    fun `the chips read All, On phone, On share and Sold, in that order`() {
+        assertEquals(listOf("All", "On phone", "On share", "Sold"), StatusFilter.entries.map { it.label })
     }
 
     @Test

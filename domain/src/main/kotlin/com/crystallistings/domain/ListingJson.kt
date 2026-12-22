@@ -11,7 +11,9 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.math.BigDecimal
 import java.time.Instant
+import java.time.LocalDate
 
 /** listing.json: the listing's record, kept in its folder beside the photos. */
 @OptIn(ExperimentalSerializationApi::class)
@@ -25,13 +27,14 @@ internal object ListingJson {
             put("title", JsonPrimitive(listing.title))
             put("description", JsonPrimitive(listing.description))
             // Written as typed (24.50, not 24.5): it is money, so never round-tripped through a double.
-            put("price", listing.price?.let { JsonUnquotedLiteral(it.toPlainString()) } ?: JsonNull)
+            put("price", listing.price?.let(::money) ?: JsonNull)
             put("createdAt", JsonPrimitive(listing.createdAt.toString()))
             put("photos", JsonArray(listing.photos.map(::JsonPrimitive)))
             put("status", JsonPrimitive(listing.status.json))
             listing.uploadedAt?.let { put("uploadedAt", JsonPrimitive(it.toString())) }
             listing.purchaseId?.let { put("purchase", JsonPrimitive(it)) }
-            listing.cost?.let { put("cost", JsonUnquotedLiteral(it.toPlainString())) }
+            listing.cost?.let { put("cost", money(it)) }
+            listing.sale?.let { put("sale", encodeSale(it)) }
         },
     )
 
@@ -51,6 +54,30 @@ internal object ListingJson {
             uploadedAt = obj["uploadedAt"]?.let { Instant.parse(it.jsonPrimitive.content) },
             purchaseId = optional("purchase"),
             cost = optional("cost")?.toBigDecimal(),
+            sale = obj["sale"]?.takeIf { it != JsonNull }?.jsonObject?.let(::decodeSale),
+        )
+    }
+
+    private fun money(amount: BigDecimal) = JsonUnquotedLiteral(amount.toPlainString())
+
+    private fun encodeSale(sale: Sale) = buildJsonObject {
+        put("date", JsonPrimitive(sale.date.toString()))
+        put("platform", JsonPrimitive(sale.platform.json))
+        put("price", money(sale.price))
+        put("shippingCharged", money(sale.shippingCharged))
+        put("fees", money(sale.fees))
+        put("shippingPaid", money(sale.shippingPaid))
+    }
+
+    private fun decodeSale(obj: JsonObject): Sale {
+        fun string(key: String) = obj.getValue(key).jsonPrimitive.content
+        return Sale(
+            date = LocalDate.parse(string("date")),
+            platform = Platform.fromJson(string("platform")),
+            price = string("price").toBigDecimal(),
+            shippingCharged = string("shippingCharged").toBigDecimal(),
+            fees = string("fees").toBigDecimal(),
+            shippingPaid = string("shippingPaid").toBigDecimal(),
         )
     }
 }

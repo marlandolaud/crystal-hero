@@ -22,6 +22,8 @@ import com.crystallistings.domain.RemoteFiles
 import com.crystallistings.domain.ShareDownload
 import com.crystallistings.domain.whyNoDownload
 import com.crystallistings.domain.ListingsView
+import com.crystallistings.domain.SaleForm
+import com.crystallistings.domain.SaleResult
 import com.crystallistings.domain.SaveResult
 import com.crystallistings.domain.Search
 import com.crystallistings.domain.Shot
@@ -176,6 +178,40 @@ class ListingsViewModel(
         val result = withContext(io) { if (id == null) listings.create(form) else listings.update(id, form) }
         if (result is SaveResult.Saved) refresh()
         return result
+    }
+
+    /**
+     * Records listing [id] as sold, as [form] says, in place of any sale it had; or says why the form can't be saved.
+     * Null if it couldn't be saved for another reason (then the listing is as it was).
+     */
+    suspend fun markSold(id: String, form: SaleForm): SaleResult? {
+        val result = orNull("record the sale of listing $id") { listings.markSold(id, form) }
+        if (result is SaleResult.Saved) refresh()
+        return result
+    }
+
+    /** Takes listing [id]'s sale away: it is unsold again. Returns whether it is; if not, it is still sold. */
+    suspend fun undoSale(id: String): Boolean {
+        val undone = orNull("undo the sale of listing $id") { listings.undoSale(id) } != null
+        if (undone) refresh()
+        return undone
+    }
+
+    /** Runs [work] off the main thread; null, logged, if it fails. */
+    private suspend fun <T> orNull(what: String, work: () -> T): T? = try {
+        withContext(io) { work() }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        Log.w(TAG, "Couldn't $what", e)
+        null
+    }
+
+    /** Deletes listing [id] from the phone, folder and all. Returns whether it is gone; if not, it is all still there. */
+    suspend fun delete(id: String): Boolean {
+        val deleted = orNull("delete listing $id") { listings.delete(id) } != null
+        if (deleted) refresh()
+        return deleted
     }
 
     /** Listing [id]'s photo and video files, in display order. */

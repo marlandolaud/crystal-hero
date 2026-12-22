@@ -201,7 +201,7 @@ class Listings(
                 title = listing.title,
                 id = listing.id,
                 meta = "$date · ${mediaCount(listing.photos)}",
-                status = listing.status.label,
+                status = listing.statusLabel,
                 cover = listing.photos.firstOrNull()?.let { first -> folders[listing.id]?.let { preview(it, first) } },
             )
         }
@@ -214,6 +214,39 @@ class Listings(
     fun madeFrom(): Map<String, List<String>> =
         index.all().filter { it.purchaseId != null }.sortedByDescending { it.createdAt }
             .groupBy({ checkNotNull(it.purchaseId) }, { it.title })
+
+    /** Records listing [id] as sold, as [form] says, in place of any sale it had. Writes nothing if the form fails its checks. */
+    fun markSold(id: String, form: SaleForm): SaleResult {
+        val folder = existingFolder(id)
+        val (sale, errors) = checkSale(form)
+        if (sale == null) return SaleResult.Invalid(errors)
+        val listing = readListing(folder).copy(sale = sale)
+        save(listing, folder)
+        return SaleResult.Saved(listing)
+    }
+
+    /** Takes listing [id]'s sale away: it is unsold again. Returns the listing. */
+    fun undoSale(id: String): Listing {
+        val folder = existingFolder(id)
+        val listing = readListing(folder).copy(sale = null)
+        save(listing, folder)
+        return listing
+    }
+
+    /**
+     * Deletes listing [id] from the phone: its folder and its index row. A copy on the share stays there. Its piece
+     * goes back to the purchase it came from, which counts the listings linked to it. Throws, deleting nothing, if it
+     * sold: its sale is a record to keep, so it is undone first.
+     */
+    fun delete(id: String) {
+        val folder = existingFolder(id)
+        check(readListing(folder).sale == null) { "Listing $id sold: undo its sale before deleting it" }
+        // Set aside under a hidden name first, so a folder that only partly goes is never taken for a listing.
+        val going = File(folder.parentFile, ".deleting-${folder.name}")
+        Files.move(folder.toPath(), going.toPath(), StandardCopyOption.ATOMIC_MOVE)
+        index.remove(id)
+        going.deleteRecursively()
+    }
 
     /** Listing [id]'s photo and video files, in display order; none if it isn't on the phone. */
     fun photoFiles(id: String): List<File> {
