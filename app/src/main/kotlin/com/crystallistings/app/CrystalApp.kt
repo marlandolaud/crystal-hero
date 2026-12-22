@@ -16,6 +16,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
@@ -35,6 +36,7 @@ import com.crystallistings.domain.Listing
 import com.crystallistings.domain.ListingForm
 import com.crystallistings.domain.ListingStatus
 import com.crystallistings.domain.ListingsView
+import com.crystallistings.domain.PurchaseChoice
 import com.crystallistings.domain.PurchaseErrors
 import com.crystallistings.domain.PurchaseForm
 import com.crystallistings.domain.PurchaseResult
@@ -57,6 +59,10 @@ private const val EDITOR = "listing/{id}/photo/{name}"
 private const val SETTINGS = "settings"
 private const val MONEY = "money"
 private const val ADD_PURCHASE = "money/add"
+private const val NEW_PURCHASE_FOR_LISTING = "listing/purchase/new"
+
+/** Where New bulk purchase leaves the id of the purchase she logged, for the listing screen it goes back to. */
+private const val NEW_PURCHASE = "newPurchase"
 
 /** The app's screens and how she moves between them. */
 @Composable
@@ -104,9 +110,20 @@ fun CrystalApp(viewModel: ListingsViewModel) {
             val money = moneyViewModel(remember(it) { nav.getBackStackEntry(MONEY) })
             AddPurchaseRoute(money, onDone = { nav.popBackStack() })
         }
-        composable(NEW_LISTING) {
+        composable(NEW_PURCHASE_FOR_LISTING) { entry ->
+            // Its own, kept with this screen: nothing on Money needs to hear of it.
+            val money = moneyViewModel(entry)
+            AddPurchaseRoute(money, back = "Back to listing", onDone = { saved ->
+                // Back to the listing, which picks it.
+                saved?.let { nav.previousBackStackEntry?.savedStateHandle?.set(NEW_PURCHASE, it) }
+                nav.popBackStack()
+            })
+        }
+        composable(NEW_LISTING) { entry ->
             ListingFormRoute(
                 viewModel,
+                entry.savedStateHandle,
+                onNewPurchase = { nav.navigate(NEW_PURCHASE_FOR_LISTING) },
                 id = null,
                 initial = ListingForm(""),
                 status = null,
@@ -185,6 +202,8 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                 val context = LocalContext.current
                 ListingFormRoute(
                     viewModel,
+                    entry.savedStateHandle,
+                    onNewPurchase = { nav.navigate(NEW_PURCHASE_FOR_LISTING) },
                     id,
                     it.toForm(),
                     status = inFlight?.label ?: it.status.label,
@@ -280,6 +299,10 @@ fun CrystalApp(viewModel: ListingsViewModel) {
 @Composable
 private fun ListingFormRoute(
     viewModel: ListingsViewModel,
+    /** This screen's place in the back stack's saved state, where New bulk purchase leaves the purchase it logged. */
+    handle: SavedStateHandle,
+    /** Opens Add purchase, to log the purchase this listing is from without leaving it. */
+    onNewPurchase: () -> Unit,
     id: String?,
     initial: ListingForm,
     status: String?,
@@ -308,6 +331,20 @@ private fun ListingFormRoute(
     val scope = rememberCoroutineScope()
     var errors by remember { mutableStateOf(FormErrors()) }
     var saving by remember { mutableStateOf(false) }
+    val logged by handle.getStateFlow<String?>(NEW_PURCHASE, null).collectAsState()
+    var purchases by remember { mutableStateOf(emptyList<PurchaseChoice>()) }
+    var newPurchase by remember { mutableStateOf<String?>(null) }
+    // Read on opening, and again with the purchase she just logged in it, which is then picked (once: taken out of
+    // the saved state, so it doesn't undo a later pick when the screen is rebuilt).
+    LaunchedEffect(logged) {
+        withContext(Dispatchers.Main.immediate) {
+            purchases = viewModel.purchaseChoices()
+            if (logged != null) {
+                newPurchase = logged
+                handle[NEW_PURCHASE] = null
+            }
+        }
+    }
     /**
      * Saves [form], then [then] with the saved listing's id, which returns whether this screen is leaving; or
      * shows why it couldn't be saved.
@@ -348,21 +385,32 @@ private fun ListingFormRoute(
         downloading = downloading,
         downloadFailed = downloadFailed,
         snackbar = snackbar,
+        purchases = purchases,
+        onNewPurchase = onNewPurchase,
+        newPurchase = newPurchase,
     )
 }
 
-private fun Listing.toForm() = ListingForm(title, description, price?.toPlainString().orEmpty())
+private fun Listing.toForm() =
+    ListingForm(title, description, price?.toPlainString().orEmpty(), purchaseId, cost?.toPlainString().orEmpty())
 
 /** The Money screens' view model, kept with the Money screen's place in the back stack ([owner]). */
 @Composable
 private fun moneyViewModel(owner: ViewModelStoreOwner): MoneyViewModel {
     val app = LocalContext.current.applicationContext as CrystalApplication
-    return viewModel(owner) { MoneyViewModel(app.purchases, receiptFrom = { receiptFrom(app.contentResolver, it) }) }
+    return viewModel(owner) { MoneyViewModel(
+            app.purchases,
+            receiptFrom = { receiptFrom(app.contentResolver, it) },
+            madeFrom = app.listings::madeFrom,
+        ) }
 }
 
-/** Add purchase, saving through [viewModel]: closes once saved, or shows why it couldn't be. */
+/**
+ * Add purchase, saving through [viewModel]: closes once saved ([onDone] with the new purchase's id), or shows why it
+ * couldn't be. Back closes it with none.
+ */
 @Composable
-private fun AddPurchaseRoute(viewModel: MoneyViewModel, onDone: () -> Unit) {
+private fun AddPurchaseRoute(viewModel: MoneyViewModel, back: String = "Back to money", onDone: (saved: String?) -> Unit) {
     val scope = rememberCoroutineScope()
     var errors by remember { mutableStateOf(PurchaseErrors()) }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -385,7 +433,7 @@ private fun AddPurchaseRoute(viewModel: MoneyViewModel, onDone: () -> Unit) {
                 // Main thread: navigation and Compose state are touched once it is saved.
                 scope.launch(Dispatchers.Main.immediate) {
                     when (val result = viewModel.add(form, receipt)) {
-                        is PurchaseResult.Saved -> onDone()
+                        is PurchaseResult.Saved -> onDone(result.purchase.id)
                         is PurchaseResult.Invalid -> {
                             errors = result.errors
                             problem = null
@@ -400,7 +448,8 @@ private fun AddPurchaseRoute(viewModel: MoneyViewModel, onDone: () -> Unit) {
                 }
             }
         },
-        onBack = onDone,
+        onBack = { onDone(null) },
+        back = back,
     )
 }
 

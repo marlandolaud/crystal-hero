@@ -14,3 +14,7 @@ Spec: `docs/spec.md` · Mockups: `docs/mockups/`
 - [ ] A sale can be edited or undone
 - [ ] Sold listings can be filtered on Listings
 - [ ] Unit, integration and UI tests cover the new behaviour; the full suite passes, coverage stays at 90% or above, and mutation testing reports no surviving mutants worth killing
+
+## Comments
+
+- Decided 2026-12-21, while doing ticket 16: Delete listing is tied to marking sold. Removing a listing first asks "Was it sold?": yes goes to Mark as sold. If not, it asks whether to keep it to post later: yes keeps it as it is. Only if not again is the listing deleted (folder and index row), which gives its piece back to the purchase it came from (pieces left is counted from links, see ticket 16).

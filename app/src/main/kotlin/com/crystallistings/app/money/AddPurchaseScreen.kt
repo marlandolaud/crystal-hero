@@ -81,6 +81,8 @@ fun AddPurchaseScreen(
     onBack: () -> Unit,
     /** Why the last save didn't happen, other than the form (the receipt couldn't be read). */
     problem: String? = null,
+    /** What Back goes back to, for those who hear the screen read out. */
+    back: String = "Back to money",
 ) {
     var form by rememberSaveable(stateSaver = FormSaver) { mutableStateOf(initial) }
     val figures = purchaseFigures(form)
@@ -110,7 +112,7 @@ fun AddPurchaseScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to money")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = back)
                 }
                 Text("Add purchase", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             }

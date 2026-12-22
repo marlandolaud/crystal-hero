@@ -23,6 +23,8 @@ class MoneyViewModel(
     private val purchases: Purchases,
     /** Reads the receipt image she picked, by its content address. */
     private val receiptFrom: (Uri) -> Receipt,
+    /** The titles of the listings made from each purchase, by purchase id (see Listings.madeFrom). */
+    private val madeFrom: () -> Map<String, List<String>> = { emptyMap() },
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val _summaries = MutableStateFlow<List<PurchaseSummary>?>(null)
@@ -52,7 +54,7 @@ class MoneyViewModel(
     }
 
     private suspend fun refresh() {
-        _summaries.value = withContext(io) { purchases.summaries() }
+        _summaries.value = withContext(io) { purchases.summaries(madeFrom()) }
     }
 }
 

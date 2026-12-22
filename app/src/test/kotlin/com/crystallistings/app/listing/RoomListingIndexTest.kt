@@ -52,6 +52,16 @@ class RoomListingIndexTest {
     }
 
     @Test
+    fun keepsTheBulkPurchaseAListingIsFromAndItsCostExactly() {
+        val linked = quartz.copy(purchaseId = "p1q2", cost = BigDecimal("8.00"))
+        val typed = citrine.copy(cost = BigDecimal("6.5"))
+        index.put(linked)
+        index.put(typed)
+
+        assertEquals(setOf(linked, typed), index.all().toSet())
+    }
+
+    @Test
     fun keepsEveryFieldOfAListingExactly() {
         index.put(quartz)
         index.put(citrine)

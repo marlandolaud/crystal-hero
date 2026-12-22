@@ -1,6 +1,7 @@
 package com.crystallistings.domain
 
 import java.io.File
+import java.math.BigDecimal
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.SecureRandom
@@ -45,6 +46,8 @@ class Listings(
     private val index: ListingIndex,
     private val clock: Clock,
     private val newId: () -> String = ::shortId,
+    /** What one piece of the bulk purchase with this id cost; null if it isn't on the phone. */
+    private val pieceCost: (purchaseId: String) -> BigDecimal? = { null },
 ) {
     fun create(form: ListingForm): SaveResult {
         val (checked, errors) = check(form)
@@ -57,11 +60,22 @@ class Listings(
             createdAt = clock.instant().truncatedTo(ChronoUnit.SECONDS),
             photos = emptyList(),
             status = ListingStatus.Draft,
+            purchaseId = checked.purchaseId,
+            cost = cost(checked, before = null),
         )
         val folder = folderFor(listing)
         folder.mkdirs()
         save(listing, folder)
         return SaveResult.Saved(listing)
+    }
+
+    /**
+     * What a listing saved from [checked] cost: a piece of its purchase, or what she typed. A purchase that isn't on
+     * the phone (not back from the share yet) leaves the cost it had [before] while it stays linked to it.
+     */
+    private fun cost(checked: CheckedForm, before: Listing?): BigDecimal? {
+        val purchase = checked.purchaseId ?: return checked.cost
+        return pieceCost(purchase) ?: before?.takeIf { it.purchaseId == purchase }?.cost
     }
 
     /** The listing with this [id], read from its folder; null if it isn't on the phone. */
@@ -72,10 +86,13 @@ class Listings(
         val (checked, errors) = check(form)
         if (checked == null) return SaveResult.Invalid(errors)
         val current = existingFolder(id)
-        val listing = readListing(current).copy(
+        val before = readListing(current)
+        val listing = before.copy(
             title = checked.title,
             description = checked.description,
             price = checked.price,
+            purchaseId = checked.purchaseId,
+            cost = cost(checked, before),
         )
         // Only the title part of the name changes: the date stays the one it was created under.
         val folder = File(current.parentFile, folderName(dateOfFolder(current.name), listing.title, id))
@@ -189,6 +206,14 @@ class Listings(
             )
         }
     }
+
+    /**
+     * The titles of the listings made from each bulk purchase, newest first, by purchase id: what each purchase has
+     * given. A listing that goes gives its piece back.
+     */
+    fun madeFrom(): Map<String, List<String>> =
+        index.all().filter { it.purchaseId != null }.sortedByDescending { it.createdAt }
+            .groupBy({ checkNotNull(it.purchaseId) }, { it.title })
 
     /** Listing [id]'s photo and video files, in display order; none if it isn't on the phone. */
     fun photoFiles(id: String): List<File> {

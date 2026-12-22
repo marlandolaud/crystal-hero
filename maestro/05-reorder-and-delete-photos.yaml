@@ -17,7 +17,10 @@ appId: com.crystallistings.app
 - tapOn: "Title"
 - inputText: "Quartz necklace"
 # No hideKeyboard: with a hardware keyboard Gboard shows only a toolbar, and Back then leaves the form.
-# Take photos sits above the keyboard either way.
+# Take photos is below the purchase and cost fields, so it is scrolled into view above the keyboard.
+- scrollUntilVisible:
+    element: "Take photos"
+    centerElement: true
 - tapOn: "Take photos"
 - tapOn: "Take photo"
 # The editor opens on each photo; Keep as is goes back to the camera.

@@ -41,6 +41,7 @@ class CrystalApplication : Application(), ImageLoaderFactory, Configuration.Prov
             root = File(filesDir, "Crystals"),
             index = RoomListingIndex(db.listings()),
             clock = Clock.systemDefaultZone(),
+            pieceCost = { purchases.get(it)?.costPerPiece },
         )
     }
 

@@ -45,8 +45,8 @@ private val ChipFill = Color(0xFFEEE9FA)
 private val IconFill = Color(0xFFF1EEFA)
 
 /**
- * Money: her bulk purchases, newest first ([purchases]; null while they are read), with Add purchase. Profit, sales
- * and the year-end report come later.
+ * Money: her bulk purchases, newest first ([purchases]; null while they are read), each with the listings made from
+ * it, with Add purchase. Profit, sales and the year-end report come later.
  */
 @Composable
 fun MoneyScreen(purchases: List<PurchaseSummary>?, onBack: () -> Unit, onAddPurchase: () -> Unit) {
@@ -131,6 +131,13 @@ private fun PurchaseRow(purchase: PurchaseSummary) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(purchase.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Text(purchase.meta, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (purchase.madeFrom.isNotEmpty()) {
+                Text(
+                    "Listed: ${purchase.madeFrom.joinToString(", ")}",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         Text(purchase.total, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }

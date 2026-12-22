@@ -16,6 +16,8 @@ import com.crystallistings.domain.editorTitle
 import com.crystallistings.domain.Listing
 import com.crystallistings.domain.ListingForm
 import com.crystallistings.domain.Listings
+import com.crystallistings.domain.PurchaseChoice
+import com.crystallistings.domain.Purchases
 import com.crystallistings.domain.RemoteFiles
 import com.crystallistings.domain.ShareDownload
 import com.crystallistings.domain.whyNoDownload
@@ -51,6 +53,8 @@ class ListingsViewModel(
     private val thumbnail: (File, File) -> Unit = ::writeThumbnail,
     /** Opens the files on the share, to bring listings back from; null when the share isn't set up in Settings. */
     private val shareFiles: () -> RemoteFiles? = { null },
+    /** Her bulk purchases, for From bulk purchase; none, and there is nothing to pick. */
+    private val purchases: Purchases? = null,
 ) : ViewModel() {
     private val download = ShareDownload(listings)
     private val photoChanges = Mutex()
@@ -107,6 +111,10 @@ class ListingsViewModel(
         val total = withContext(io) { listings.photoFiles(id).size }
         return withContext(io) { queue.send(id, total) }
     }
+
+    /** From bulk purchase's choices: her purchases, newest first, each with how many pieces are left. */
+    suspend fun purchaseChoices(): List<PurchaseChoice> =
+        withContext(io) { purchases?.choices(listings.madeFrom()).orEmpty() }
 
     suspend fun load(id: String): Listing? = withContext(io) { listings.get(id) }
 

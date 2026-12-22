@@ -18,6 +18,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
@@ -38,6 +43,7 @@ import androidx.compose.ui.text.AnnotatedString
 import kotlinx.coroutines.launch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,6 +58,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.crystallistings.domain.FormErrors
 import com.crystallistings.domain.ListingForm
+import com.crystallistings.domain.PurchaseChoice
+import com.crystallistings.domain.dollars
 import java.io.File
 
 /**
@@ -66,6 +74,9 @@ import java.io.File
  * off, saying why, while [whyNoShare] gives a reason. While its files come back from the share ([downloading]: how
  * many of how many are back), Share is off and says how far along; [downloadFailed] says why they couldn't be, with
  * Try again, which shares again.
+ * From bulk purchase offers [purchases] (newest first): picking one shows its piece cost read-only; Not from a bulk
+ * purchase lets her type the cost; New bulk purchase ([onNewPurchase]) logs one, and once [newPurchase] names it, it
+ * is picked.
  * [snackbar] shows what went wrong.
  */
 @Composable
@@ -88,6 +99,9 @@ fun ListingScreen(
     downloading: Pair<Int, Int>? = null,
     downloadFailed: String? = null,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
+    purchases: List<PurchaseChoice> = emptyList(),
+    onNewPurchase: () -> Unit = {},
+    newPurchase: String? = null,
 ) {
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
@@ -95,6 +109,12 @@ fun ListingScreen(
     var description by rememberSaveable { mutableStateOf(initial.description) }
     var price by rememberSaveable { mutableStateOf(initial.price) }
     var askingToRemove by rememberSaveable { mutableStateOf(false) }
+    var purchaseId by rememberSaveable { mutableStateOf(initial.purchaseId) }
+    // Only a cost she typed: a linked listing's is its purchase's, not one to carry over if she unlinks it.
+    var cost by rememberSaveable { mutableStateOf(if (initial.purchaseId == null) initial.cost else "") }
+    // The purchase she just logged from here is the one this listing is from.
+    LaunchedEffect(newPurchase) { if (newPurchase != null) purchaseId = newPurchase }
+    fun form() = ListingForm(title, description, price, purchaseId, cost)
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -105,7 +125,7 @@ fun ListingScreen(
                 Column {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Button(
-                        onClick = { onSave(ListingForm(title, description, price)) },
+                        onClick = { onSave(form()) },
                         modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp),
                         shape = RoundedCornerShape(14.dp),
                     ) {
@@ -148,17 +168,19 @@ fun ListingScreen(
                 minLines = 4,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
-            OutlinedTextField(
-                value = price,
-                onValueChange = { price = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Price") },
-                prefix = { Text("$") },
-                singleLine = true,
-                isError = errors.price != null,
-                supportingText = errors.price?.let { { Text(it) } },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            )
+            PurchaseDropdown(purchases, purchaseId, onPick = { purchaseId = it }, onNewPurchase = onNewPurchase)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                MoneyField("Price", price, errors.price, Modifier.weight(1f)) { price = it }
+                val linked = purchaseId
+                if (linked == null) {
+                    MoneyField("Cost", cost, errors.cost, Modifier.weight(1f)) { cost = it }
+                } else {
+                    // A purchase not on the phone (yet) shows the cost the listing already had.
+                    val pieceCost = purchases.firstOrNull { it.id == linked }?.cost
+                        ?: initial.cost.toBigDecimalOrNull()?.let(::dollars)
+                    PieceCost(pieceCost ?: "Unknown", Modifier.weight(1f))
+                }
+            }
             if (thumbnailsOnly) {
                 ThumbnailGrid(photos)
             } else {
@@ -166,7 +188,7 @@ fun ListingScreen(
             }
             // With only thumbnails here there is nothing to add photos to.
             if (!thumbnailsOnly) OutlinedButton(
-                onClick = { onTakePhotos(ListingForm(title, description, price)) },
+                onClick = { onTakePhotos(form()) },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = RoundedCornerShape(14.dp),
                 border = BorderStroke(1.5.dp, Lavender),
@@ -217,7 +239,7 @@ fun ListingScreen(
             }
             if (onSendToShare != null) {
                 Button(
-                    onClick = { onSendToShare(ListingForm(title, description, price)) },
+                    onClick = { onSendToShare(form()) },
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                     shape = RoundedCornerShape(14.dp),
                 ) {
@@ -255,3 +277,80 @@ fun ListingScreen(
 }
 
 private val Lavender = Color(0xFFB7AEDB)
+
+// Colours from docs/mockups/Listing.
+private val ReadOnlyFill = Color(0xFFEFEDF4)
+private val ReadOnlyText = Color(0xFF4A4658)
+
+private const val NOT_FROM_A_PURCHASE = "Not from a bulk purchase (enter cost)"
+
+/**
+ * From bulk purchase: [choices] newest first, then Not from a bulk purchase and New bulk purchase. [selected] is the
+ * purchase picked, null for Not from a bulk purchase; [onPick] hears a new pick.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PurchaseDropdown(
+    choices: List<PurchaseChoice>,
+    selected: String?,
+    onPick: (String?) -> Unit,
+    onNewPurchase: () -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val shown = when (selected) {
+        null -> NOT_FROM_A_PURCHASE
+        // Linked on another phone, or before a rebuild: the purchase isn't back from the share yet.
+        else -> choices.firstOrNull { it.id == selected }?.label ?: "A purchase not on this phone"
+    }
+    ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }) {
+        OutlinedTextField(
+            value = shown,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text("From bulk purchase") },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = open) },
+            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+        )
+        ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            fun choose(then: () -> Unit) {
+                open = false
+                then()
+            }
+            choices.forEach { choice ->
+                DropdownMenuItem(text = { Text(choice.label) }, onClick = { choose { onPick(choice.id) } })
+            }
+            DropdownMenuItem(text = { Text(NOT_FROM_A_PURCHASE) }, onClick = { choose { onPick(null) } })
+            DropdownMenuItem(
+                text = { Text("+ New bulk purchase…", color = MaterialTheme.colorScheme.primary) },
+                onClick = { choose(onNewPurchase) },
+            )
+        }
+    }
+}
+
+/** An amount of money she types, like the price: with a $ in front and the number keyboard. */
+@Composable
+private fun MoneyField(label: String, value: String, error: String?, modifier: Modifier, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        modifier = modifier,
+        label = { Text(label) },
+        prefix = { Text("$") },
+        singleLine = true,
+        isError = error != null,
+        supportingText = error?.let { { Text(it) } },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+    )
+}
+
+/** A linked listing's cost: its purchase's piece cost, shown read-only beside the price. */
+@Composable
+private fun PieceCost(cost: String, modifier: Modifier) {
+    Column(modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Cost (from purchase)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Surface(color = ReadOnlyFill, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+            Text(cost, Modifier.padding(horizontal = 14.dp, vertical = 12.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = ReadOnlyText)
+        }
+    }
+}

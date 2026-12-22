@@ -1,0 +1,43 @@
+# Linking a listing to a bulk purchase: New bulk purchase logs one from the listing and comes back with it picked
+# and its piece cost shown, and Money then lists the listing under the purchase with one piece fewer left.
+appId: com.crystallistings.app
+---
+- launchApp:
+    clearState: true
+# Slow emulators sometimes show a system "isn't responding" dialog for another app
+# (often the launcher) over ours. Close it if it's there; it isn't part of this app.
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Close app"
+- tapOn: "New listing"
+- tapOn: "Title"
+- inputText: "Quartz necklace"
+- hideKeyboard
+- tapOn: "From bulk purchase"
+- tapOn: ".*New bulk purchase…"
+- tapOn: "Name"
+- inputText: "Quartz points"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Item cost"
+    centerElement: true
+- tapOn: "Item cost"
+- inputText: "240"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Pieces"
+    centerElement: true
+- tapOn: "Pieces"
+- inputText: "30"
+- hideKeyboard
+- tapOn: "Save"
+- assertVisible: "Quartz points, 30 pcs · Alibaba · .* \\(30 left\\)"
+- assertVisible: "Cost \\(from purchase\\)"
+- assertVisible: "\\$8.00"
+- tapOn: "Save"
+- assertVisible: "Quartz necklace"
+- tapOn: "Money and profit"
+- assertVisible: "Alibaba · .* · \\$8.00 each · 29 left"
+- assertVisible: "Listed: Quartz necklace"

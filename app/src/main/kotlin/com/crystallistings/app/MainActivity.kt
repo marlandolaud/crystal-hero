@@ -12,7 +12,12 @@ class MainActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val app = application as CrystalApplication
-                ListingsViewModel(app.listings, sendToShare = app.sendToShare, shareFiles = app::shareFiles)
+                ListingsViewModel(
+                    app.listings,
+                    sendToShare = app.sendToShare,
+                    shareFiles = app::shareFiles,
+                    purchases = app.purchases,
+                )
             }
         }
     }

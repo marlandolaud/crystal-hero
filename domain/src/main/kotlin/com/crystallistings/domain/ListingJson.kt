@@ -30,22 +30,27 @@ internal object ListingJson {
             put("photos", JsonArray(listing.photos.map(::JsonPrimitive)))
             put("status", JsonPrimitive(listing.status.json))
             listing.uploadedAt?.let { put("uploadedAt", JsonPrimitive(it.toString())) }
+            listing.purchaseId?.let { put("purchase", JsonPrimitive(it)) }
+            listing.cost?.let { put("cost", JsonUnquotedLiteral(it.toPlainString())) }
         },
     )
 
     fun decode(text: String): Listing {
         val obj = json.parseToJsonElement(text).jsonObject
         fun string(key: String) = obj.getValue(key).jsonPrimitive.content
-        val price = obj["price"]?.takeIf { it != JsonNull }?.jsonPrimitive?.content
+        // Absent from listings saved before they could have a cost.
+        fun optional(key: String) = obj[key]?.takeIf { it != JsonNull }?.jsonPrimitive?.content
         return Listing(
             id = string("id"),
             title = string("title"),
             description = string("description"),
-            price = price?.toBigDecimal(),
+            price = optional("price")?.toBigDecimal(),
             createdAt = Instant.parse(string("createdAt")),
             photos = obj.getValue("photos").jsonArray.map { it.jsonPrimitive.content },
             status = ListingStatus.fromJson(string("status")),
             uploadedAt = obj["uploadedAt"]?.let { Instant.parse(it.jsonPrimitive.content) },
+            purchaseId = optional("purchase"),
+            cost = optional("cost")?.toBigDecimal(),
         )
     }
 }

@@ -14,6 +14,10 @@ data class Listing(
     val status: ListingStatus,
     /** When every file was verified on the share; null until then. */
     val uploadedAt: Instant? = null,
+    /** The bulk purchase it came from; null when it isn't from one. */
+    val purchaseId: String? = null,
+    /** What it cost her: a piece of [purchaseId], or what she typed; null when she gave no cost. */
+    val cost: BigDecimal? = null,
 )
 
 /** Where a listing is kept: [json] is how listing.json spells it, [label] how the screens show it. */

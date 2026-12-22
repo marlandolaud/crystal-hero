@@ -29,6 +29,10 @@ data class ListingRow(
     /** Photo file names in display order, one per line. */
     val photos: String,
     val status: String,
+    /** The bulk purchase it came from; null when it isn't from one. */
+    val purchaseId: String? = null,
+    /** Exact decimal text of what it cost her, e.g. "8.00"; null when there is no cost. */
+    val cost: String? = null,
 )
 
 /** Full-text search over the listings' titles and descriptions; Room keeps it in step with [ListingRow]. */
@@ -58,7 +62,7 @@ interface ListingDao {
     }
 }
 
-@Database(entities = [ListingRow::class, ListingFtsRow::class], version = 2, exportSchema = false)
+@Database(entities = [ListingRow::class, ListingFtsRow::class], version = 3, exportSchema = false)
 abstract class ListingDatabase : RoomDatabase() {
     abstract fun listings(): ListingDao
 }
@@ -90,6 +94,8 @@ private fun Listing.toRow() = ListingRow(
     createdAtEpochSecond = createdAt.epochSecond,
     photos = photos.joinToString("\n"),
     status = status.json,
+    purchaseId = purchaseId,
+    cost = cost?.toPlainString(),
 )
 
 private fun ListingRow.toListing() = Listing(
@@ -100,4 +106,6 @@ private fun ListingRow.toListing() = Listing(
     createdAt = Instant.ofEpochSecond(createdAtEpochSecond),
     photos = if (photos.isEmpty()) emptyList() else photos.split("\n"),
     status = ListingStatus.fromJson(status),
+    purchaseId = purchaseId,
+    cost = cost?.toBigDecimal(),
 )

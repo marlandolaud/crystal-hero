@@ -31,8 +31,17 @@ sealed interface PurchaseResult {
     data class Invalid(val errors: PurchaseErrors) : PurchaseResult
 }
 
-/** One row of the Money screen's Bulk purchases list. */
-data class PurchaseSummary(val id: String, val title: String, val meta: String, val total: String)
+/** One row of the Money screen's Bulk purchases list, with the titles of the listings made from it ([madeFrom]). */
+data class PurchaseSummary(
+    val id: String,
+    val title: String,
+    val meta: String,
+    val total: String,
+    val madeFrom: List<String> = emptyList(),
+)
+
+/** One purchase in the listing screen's From bulk purchase dropdown: its [label], and what one piece [cost]. */
+data class PurchaseChoice(val id: String, val label: String, val cost: String)
 
 private val shortDate = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
 private val shortDateWithYear = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH)
@@ -84,22 +93,49 @@ class Purchases(
         purchaseFolders().mapNotNull(::readPurchase)
             .sortedWith(compareByDescending<Purchase> { it.date }.thenByDescending { it.createdAt })
 
-    /** The Money screen's list of purchases, newest first. */
-    fun summaries(): List<PurchaseSummary> {
-        val year = LocalDate.now(clock).year
-        return all().map { purchase ->
-            val date = (if (purchase.date.year == year) shortDate else shortDateWithYear).format(purchase.date)
-            val pieces = if (purchase.pieces == 1) "1 pc" else "${purchase.pieces} pcs"
+    /** The purchase with this [id]; null if it isn't on the phone. */
+    fun get(id: String): Purchase? = all().firstOrNull { it.id == id }
+
+    /**
+     * The Money screen's list of purchases, newest first, each with the titles of the listings made from it:
+     * [madeFrom], by purchase id (see [Listings.madeFrom]). Each of those takes one of its pieces.
+     */
+    fun summaries(madeFrom: Map<String, List<String>> = emptyMap()): List<PurchaseSummary> =
+        all().map { purchase ->
+            val made = madeFrom[purchase.id].orEmpty()
             PurchaseSummary(
                 id = purchase.id,
-                title = if (purchase.name.isEmpty()) pieces else "${purchase.name}, $pieces",
-                // No listing is linked to a purchase yet, so every piece is left.
-                meta = "${purchase.supplier.label} · $date · ${dollars(purchase.costPerPiece)} each · ${purchase.pieces} left",
+                title = titleOf(purchase),
+                meta = "${purchase.supplier.label} · ${dateOf(purchase)} · ${dollars(purchase.costPerPiece)} each · " +
+                    "${piecesLeft(purchase, made)} left",
                 total = dollars(purchase.total),
+                madeFrom = made,
             )
         }
+
+    /** The listing screen's From bulk purchase choices, newest first, counting [madeFrom] as [summaries] does. */
+    fun choices(madeFrom: Map<String, List<String>> = emptyMap()): List<PurchaseChoice> =
+        all().map { purchase ->
+            val left = piecesLeft(purchase, madeFrom[purchase.id].orEmpty())
+            PurchaseChoice(
+                id = purchase.id,
+                label = "${titleOf(purchase)} · ${purchase.supplier.label} · ${dateOf(purchase)} ($left left)",
+                cost = dollars(purchase.costPerPiece),
+            )
+        }
+
+    /** "Quartz points, 30 pcs", or just "30 pcs" with no name. */
+    private fun titleOf(purchase: Purchase): String {
+        val pieces = if (purchase.pieces == 1) "1 pc" else "${purchase.pieces} pcs"
+        return if (purchase.name.isEmpty()) pieces else "${purchase.name}, $pieces"
     }
 
+    /** "Nov 28", with the year for one bought in another year. */
+    private fun dateOf(purchase: Purchase): String =
+        (if (purchase.date.year == LocalDate.now(clock).year) shortDate else shortDateWithYear).format(purchase.date)
+
+    /** Its pieces not yet made into a listing; never below none, even if she linked more than it had. */
+    private fun piecesLeft(purchase: Purchase, made: List<String>): Int = (purchase.pieces - made.size).coerceAtLeast(0)
 
     private fun readPurchase(folder: File): Purchase? =
         runCatching { PurchaseJson.decode(File(folder, PURCHASE_JSON).readText()) }.getOrNull()
