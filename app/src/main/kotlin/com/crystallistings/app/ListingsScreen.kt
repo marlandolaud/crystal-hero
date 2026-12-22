@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.crystallistings.app.money.MoneyIcon
 import com.crystallistings.domain.ListingSummary
 import com.crystallistings.domain.ListingsView
 import com.crystallistings.domain.Search
@@ -59,6 +60,7 @@ fun ListingsScreen(
     onNewListing: () -> Unit,
     onOpenListing: (String) -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onOpenMoney: () -> Unit = {},
     /** The search bar's text and the chosen chip. */
     search: Search = Search(),
     /** She typed in the search bar or tapped a chip. */
@@ -87,6 +89,13 @@ fun ListingsScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Listings", modifier = Modifier.weight(1f), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                IconButton(onClick = onOpenMoney) {
+                    Icon(
+                        MoneyIcon,
+                        contentDescription = "Money and profit",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 IconButton(onClick = onOpenSettings) {
                     Icon(
                         Icons.Filled.Settings,

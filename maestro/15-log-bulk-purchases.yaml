@@ -1,0 +1,62 @@
+# Logging a bulk purchase: Money opens from Listings, Add purchase shows the total and cost per piece as she
+# types, and the saved purchase is listed with supplier, cost per piece, pieces left and total. No receipt:
+# Maestro can't drive the system photo picker, so picking one is covered by MoneyFlowTest.
+appId: com.crystallistings.app
+---
+- launchApp:
+    clearState: true
+# Slow emulators sometimes show a system "isn't responding" dialog for another app
+# (often the launcher) over ours. Close it if it's there; it isn't part of this app.
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Close app"
+- tapOn: "Money and profit"
+- assertVisible: "No purchases yet.*"
+- tapOn: "Add purchase"
+- tapOn: "Save"
+- assertVisible: "Enter how many pieces, like 30"
+- scrollUntilVisible:
+    element: "Name"
+    centerElement: true
+- tapOn: "Name"
+- inputText: "Quartz points"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Item cost"
+    centerElement: true
+- tapOn: "Item cost"
+- inputText: "180"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Shipping"
+    centerElement: true
+- tapOn: "Shipping"
+- inputText: "35.50"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Import duties or customs fees"
+    centerElement: true
+- tapOn: "Import duties or customs fees"
+- inputText: "12.25"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Sales tax"
+    centerElement: true
+- tapOn: "Sales tax"
+- inputText: "12.25"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Pieces"
+    centerElement: true
+- tapOn: "Pieces"
+- inputText: "30"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Total \\$240.00 · \\$8.00 each"
+- assertVisible: "Total \\$240.00 · \\$8.00 each"
+- tapOn: "Save"
+- assertVisible: "Quartz points, 30 pcs"
+- assertVisible: "Alibaba · .* · \\$8.00 each · 30 left"
+- assertVisible: "\\$240.00"

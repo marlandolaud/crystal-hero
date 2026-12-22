@@ -11,7 +11,8 @@ data class FormErrors(val title: String? = null, val price: String? = null)
 /** A form that passed its checks. */
 internal data class CheckedForm(val title: String, val description: String, val price: BigDecimal?)
 
-private val money = Regex("\\d+(\\.\\d{1,2})?")
+/** A plain amount of money as she types it: 24, 24.5 or 24.50. */
+internal val money = Regex("\\d+(\\.\\d{1,2})?")
 
 /** Checks [form]: a title is required, and a price, if given, is a plain amount like 24 or 24.50. */
 internal fun check(form: ListingForm): Pair<CheckedForm?, FormErrors> {

@@ -23,6 +23,7 @@ import androidx.room.Room
 import com.crystallistings.app.listing.ListingDatabase
 import com.crystallistings.app.listing.RoomListingIndex
 import com.crystallistings.domain.Listings
+import com.crystallistings.domain.Purchases
 import java.io.File
 import java.time.Clock
 
@@ -42,6 +43,9 @@ class CrystalApplication : Application(), ImageLoaderFactory, Configuration.Prov
             clock = Clock.systemDefaultZone(),
         )
     }
+
+    /** Bulk purchases, each a folder in app-private storage, beside (not among) the listings. */
+    val purchases: Purchases by lazy { Purchases(File(filesDir, "Purchases"), Clock.systemDefaultZone()) }
 
     /** Makes the camera for one visit to the camera screen: CameraX. Replaceable so JVM tests can use a fake. */
     var cameraFactory: (Context) -> ListingCamera = ::CameraXCamera

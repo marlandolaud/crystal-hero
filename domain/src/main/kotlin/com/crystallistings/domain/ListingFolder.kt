@@ -5,10 +5,13 @@ import java.time.LocalDate
 
 private const val MAX_SLUG = 48
 
-/** A listing's folder name: date, slugged title and short id, e.g. 2026-12-20_quartz-necklace_a1b2. */
+/**
+ * A listing's or purchase's folder name: date, slugged title (or purchase name) and short id, e.g.
+ * 2026-12-20_quartz-necklace_a1b2.
+ */
 internal fun folderName(date: LocalDate, title: String, id: String): String = "${date}_${slug(title)}_$id"
 
-/** The id at the end of a listing folder's name. */
+/** The id at the end of a listing's or purchase's folder name. */
 internal fun idOfFolder(name: String): String = name.substringAfterLast('_')
 
 /** The date at the start of a listing folder's name. */

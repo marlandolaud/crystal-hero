@@ -1,0 +1,163 @@
+package com.crystallistings.domain
+
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonUnquotedLiteral
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
+import java.math.BigDecimal
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+
+internal const val PURCHASE_JSON = "purchase.json"
+
+/** A receipt image to keep with a purchase: [write] writes it into the file it is given, named receipt.[extension]. */
+class Receipt(val extension: String, val write: (File) -> Unit)
+
+/** What came of logging a purchase: saved, or refused with why per field. */
+sealed interface PurchaseResult {
+    data class Saved(val purchase: Purchase) : PurchaseResult
+    data class Invalid(val errors: PurchaseErrors) : PurchaseResult
+}
+
+/** One row of the Money screen's Bulk purchases list. */
+data class PurchaseSummary(val id: String, val title: String, val meta: String, val total: String)
+
+private val shortDate = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
+private val shortDateWithYear = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH)
+
+/**
+ * Bulk purchases on the phone. Each is a folder under [root] (<root>/<date>_<name>_<id>/purchase.json, beside
+ * its receipt), the same folder that goes to the share.
+ */
+class Purchases(
+    private val root: File,
+    private val clock: Clock,
+    private val newId: () -> String = ::shortId,
+) {
+    /** Logs a purchase from [form], with its [receipt] if she added one. Writes nothing if the form fails its checks. */
+    fun add(form: PurchaseForm, receipt: Receipt? = null): PurchaseResult {
+        val (checked, errors) = checkPurchase(form)
+        if (checked == null) return PurchaseResult.Invalid(errors)
+        val purchase = Purchase(
+            id = unusedId(),
+            name = checked.name,
+            date = checked.date,
+            supplier = checked.supplier,
+            itemCost = checked.itemCost,
+            shipping = checked.shipping,
+            duties = checked.duties,
+            salesTax = checked.salesTax,
+            pieces = checked.pieces,
+            notes = checked.notes,
+            costPerPieceOverride = checked.costPerPieceOverride,
+            receipt = receipt?.let { "receipt.${it.extension}" },
+            createdAt = clock.instant().truncatedTo(ChronoUnit.SECONDS),
+        )
+        val folder = File(root, folderName(purchase.date, purchase.name.ifEmpty { purchase.supplier.label }, purchase.id))
+        // Made under a hidden name and moved into place once whole, so a receipt that can't be copied leaves nothing.
+        val coming = File(root, ".adding-${folder.name}")
+        coming.mkdirs()
+        try {
+            if (receipt != null) receipt.write(File(coming, checkNotNull(purchase.receipt)))
+            File(coming, PURCHASE_JSON).writeText(PurchaseJson.encode(purchase))
+            Files.move(coming.toPath(), folder.toPath(), StandardCopyOption.ATOMIC_MOVE)
+        } finally {
+            coming.deleteRecursively()
+        }
+        return PurchaseResult.Saved(purchase)
+    }
+
+    /** Every purchase on the phone, newest first: by the day bought, then by when she logged it. */
+    fun all(): List<Purchase> =
+        purchaseFolders().mapNotNull(::readPurchase)
+            .sortedWith(compareByDescending<Purchase> { it.date }.thenByDescending { it.createdAt })
+
+    /** The Money screen's list of purchases, newest first. */
+    fun summaries(): List<PurchaseSummary> {
+        val year = LocalDate.now(clock).year
+        return all().map { purchase ->
+            val date = (if (purchase.date.year == year) shortDate else shortDateWithYear).format(purchase.date)
+            val pieces = if (purchase.pieces == 1) "1 pc" else "${purchase.pieces} pcs"
+            PurchaseSummary(
+                id = purchase.id,
+                title = if (purchase.name.isEmpty()) pieces else "${purchase.name}, $pieces",
+                // No listing is linked to a purchase yet, so every piece is left.
+                meta = "${purchase.supplier.label} · $date · ${dollars(purchase.costPerPiece)} each · ${purchase.pieces} left",
+                total = dollars(purchase.total),
+            )
+        }
+    }
+
+
+    private fun readPurchase(folder: File): Purchase? =
+        runCatching { PurchaseJson.decode(File(folder, PURCHASE_JSON).readText()) }.getOrNull()
+
+    private fun unusedId(): String {
+        val taken = purchaseFolders().map { idOfFolder(it.name) }.toSet()
+        return generateSequence(newId).first { it !in taken }
+    }
+
+    private fun purchaseFolders(): List<File> =
+        root.listFiles().orEmpty().filter { it.isDirectory && !it.name.startsWith(".") }
+}
+
+/** purchase.json: the purchase's record, kept in its folder beside the receipt. */
+@OptIn(ExperimentalSerializationApi::class)
+internal object PurchaseJson {
+    private val json = Json { prettyPrint = true }
+
+    // Written as typed (35.50, not 35.5): it is money, so never round-tripped through a double.
+    private fun money(amount: BigDecimal) = JsonUnquotedLiteral(amount.toPlainString())
+
+    fun encode(purchase: Purchase): String = json.encodeToString(
+        JsonObject.serializer(),
+        buildJsonObject {
+            put("id", JsonPrimitive(purchase.id))
+            put("name", JsonPrimitive(purchase.name))
+            put("date", JsonPrimitive(purchase.date.toString()))
+            put("supplier", JsonPrimitive(purchase.supplier.json))
+            put("itemCost", money(purchase.itemCost))
+            put("shipping", money(purchase.shipping))
+            put("duties", money(purchase.duties))
+            put("salesTax", money(purchase.salesTax))
+            put("pieces", JsonPrimitive(purchase.pieces))
+            put("notes", JsonPrimitive(purchase.notes))
+            put("costPerPieceOverride", purchase.costPerPieceOverride?.let(::money) ?: JsonNull)
+            put("receipt", purchase.receipt?.let(::JsonPrimitive) ?: JsonNull)
+            put("createdAt", JsonPrimitive(purchase.createdAt.toString()))
+        },
+    )
+
+    fun decode(text: String): Purchase {
+        val obj = json.parseToJsonElement(text).jsonObject
+        fun string(key: String) = obj.getValue(key).jsonPrimitive.content
+        fun optional(key: String) = obj[key]?.takeIf { it != JsonNull }?.jsonPrimitive?.content
+        return Purchase(
+            id = string("id"),
+            name = string("name"),
+            date = LocalDate.parse(string("date")),
+            supplier = Supplier.fromJson(string("supplier")),
+            itemCost = string("itemCost").toBigDecimal(),
+            shipping = string("shipping").toBigDecimal(),
+            duties = string("duties").toBigDecimal(),
+            salesTax = string("salesTax").toBigDecimal(),
+            pieces = string("pieces").toInt(),
+            notes = string("notes"),
+            costPerPieceOverride = optional("costPerPieceOverride")?.toBigDecimal(),
+            receipt = optional("receipt"),
+            createdAt = Instant.parse(string("createdAt")),
+        )
+    }
+}

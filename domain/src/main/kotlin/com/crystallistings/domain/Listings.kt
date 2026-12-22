@@ -22,7 +22,7 @@ private const val ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
 private val random = SecureRandom()
 
 /** A random 4-character id like a1b2. Short, so not unique by itself: [Listings] redraws one in use. */
-private fun shortId(): String = String(CharArray(4) { ID_ALPHABET[random.nextInt(ID_ALPHABET.length)] })
+internal fun shortId(): String = String(CharArray(4) { ID_ALPHABET[random.nextInt(ID_ALPHABET.length)] })
 
 internal const val LISTING_JSON = "listing.json"
 

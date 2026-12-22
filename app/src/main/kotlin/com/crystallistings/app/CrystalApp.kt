@@ -1,5 +1,9 @@
 package com.crystallistings.app
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -9,28 +13,38 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.crystallistings.app.camera.CameraRoute
+import com.crystallistings.app.editor.EditorRoute
+import com.crystallistings.app.editor.writeThumbnail
+import com.crystallistings.app.money.AddPurchaseScreen
+import com.crystallistings.app.money.MoneyScreen
+import com.crystallistings.app.money.MoneyViewModel
+import com.crystallistings.app.money.receiptFrom
+import com.crystallistings.app.settings.SettingsScreen
+import com.crystallistings.app.settings.SettingsViewModel
 import com.crystallistings.domain.FormErrors
 import com.crystallistings.domain.Listing
 import com.crystallistings.domain.ListingForm
 import com.crystallistings.domain.ListingStatus
 import com.crystallistings.domain.ListingsView
+import com.crystallistings.domain.PurchaseErrors
+import com.crystallistings.domain.PurchaseForm
+import com.crystallistings.domain.PurchaseResult
 import com.crystallistings.domain.SaveResult
 import com.crystallistings.domain.Sending
+import com.crystallistings.domain.ShareRebuild
 import com.crystallistings.domain.moved
 import com.crystallistings.domain.whyNoShare
-import com.crystallistings.app.camera.CameraRoute
-import com.crystallistings.app.editor.EditorRoute
-import com.crystallistings.app.settings.SettingsScreen
-import com.crystallistings.app.settings.SettingsViewModel
-import com.crystallistings.app.editor.writeThumbnail
-import com.crystallistings.domain.ShareRebuild
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.ui.platform.LocalContext
 import java.io.File
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -41,6 +55,8 @@ private const val EDIT_LISTING = "listing/{id}"
 private const val CAMERA = "listing/{id}/camera"
 private const val EDITOR = "listing/{id}/photo/{name}"
 private const val SETTINGS = "settings"
+private const val MONEY = "money"
+private const val ADD_PURCHASE = "money/add"
 
 /** The app's screens and how she moves between them. */
 @Composable
@@ -55,6 +71,7 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                 onNewListing = { nav.navigate(NEW_LISTING) },
                 onOpenListing = { id -> nav.navigate("listing/$id") },
                 onOpenSettings = { nav.navigate(SETTINGS) },
+                onOpenMoney = { nav.navigate(MONEY) },
                 search = viewModel.search,
                 onSearch = viewModel::search,
             )
@@ -72,6 +89,20 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                 )
             }
             SettingsRoute(settings, onBack = { nav.popBackStack() })
+        }
+        composable(MONEY) { entry ->
+            val money = moneyViewModel(entry)
+            val purchases by money.summaries.collectAsState()
+            MoneyScreen(
+                purchases = purchases,
+                onBack = { nav.popBackStack() },
+                onAddPurchase = { nav.navigate(ADD_PURCHASE) },
+            )
+        }
+        composable(ADD_PURCHASE) {
+            // The Money screen's, so the list it goes back to already has the new purchase.
+            val money = moneyViewModel(remember(it) { nav.getBackStackEntry(MONEY) })
+            AddPurchaseRoute(money, onDone = { nav.popBackStack() })
         }
         composable(NEW_LISTING) {
             ListingFormRoute(
@@ -321,6 +352,57 @@ private fun ListingFormRoute(
 }
 
 private fun Listing.toForm() = ListingForm(title, description, price?.toPlainString().orEmpty())
+
+/** The Money screens' view model, kept with the Money screen's place in the back stack ([owner]). */
+@Composable
+private fun moneyViewModel(owner: ViewModelStoreOwner): MoneyViewModel {
+    val app = LocalContext.current.applicationContext as CrystalApplication
+    return viewModel(owner) { MoneyViewModel(app.purchases, receiptFrom = { receiptFrom(app.contentResolver, it) }) }
+}
+
+/** Add purchase, saving through [viewModel]: closes once saved, or shows why it couldn't be. */
+@Composable
+private fun AddPurchaseRoute(viewModel: MoneyViewModel, onDone: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var errors by remember { mutableStateOf(PurchaseErrors()) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    var receipt by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picked ->
+        // Backing out of the picker keeps the receipt she had.
+        if (picked != null) receipt = picked
+    }
+    AddPurchaseScreen(
+        initial = PurchaseForm(date = LocalDate.now().toString()),
+        errors = errors,
+        receiptAdded = receipt != null,
+        problem = problem,
+        onPickReceipt = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        onSave = { form ->
+            // One save at a time: a double tap must not log the purchase twice.
+            if (!saving) {
+                saving = true
+                // Main thread: navigation and Compose state are touched once it is saved.
+                scope.launch(Dispatchers.Main.immediate) {
+                    when (val result = viewModel.add(form, receipt)) {
+                        is PurchaseResult.Saved -> onDone()
+                        is PurchaseResult.Invalid -> {
+                            errors = result.errors
+                            problem = null
+                            saving = false
+                        }
+                        null -> {
+                            errors = PurchaseErrors()
+                            problem = "Couldn't read that receipt. Pick it again, or save without one."
+                            saving = false
+                        }
+                    }
+                }
+            }
+        },
+        onBack = onDone,
+    )
+}
 
 /** The Settings screen, showing and saving through [viewModel]. */
 @Composable
