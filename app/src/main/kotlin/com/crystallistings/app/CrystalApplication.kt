@@ -9,6 +9,7 @@ import com.crystallistings.app.camera.VideoSettings
 import com.crystallistings.app.money.receiptJpeg
 import com.crystallistings.app.settings.SettingsStore
 import com.crystallistings.app.settings.encryptedPrefs
+import com.crystallistings.app.sync.SendPurchase
 import com.crystallistings.app.sync.SendReport
 import com.crystallistings.app.sync.SendToShare
 import com.crystallistings.domain.RemoteFiles
@@ -62,7 +63,7 @@ class CrystalApplication : Application(), ImageLoaderFactory, Configuration.Prov
 
     /** The Settings screen's values. */
     val settings: SettingsStore by lazy {
-        SettingsStore(getSharedPreferences("settings", MODE_PRIVATE), secretPrefsFactory(this))
+        SettingsStore(getSharedPreferences("settings", MODE_PRIVATE)) { secretPrefsFactory(this) }
     }
 
     /** The home Samba share. Replaceable so JVM tests can use a fake. */
@@ -90,6 +91,9 @@ class CrystalApplication : Application(), ImageLoaderFactory, Configuration.Prov
 
     /** Queues year-end reports to be sent to the share, in the background. */
     val sendReport: SendReport by lazy { SendReport(WorkManager.getInstance(this)) { settings } }
+
+    /** Queues bulk purchases to be sent to the share's Purchases folder, in the background. */
+    val sendPurchase: SendPurchase by lazy { SendPurchase(WorkManager.getInstance(this)) { settings } }
 
     /** Coil, able to draw a video's thumbnail from one of its frames as well as photos. */
     override fun newImageLoader(): ImageLoader =

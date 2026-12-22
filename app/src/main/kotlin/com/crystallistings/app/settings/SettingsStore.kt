@@ -11,8 +11,25 @@ private const val PASSWORD = "password"
 private const val REMOVE_AFTER_UPLOAD = "remove_after_upload"
 private const val HOME_WIFI_ONLY = "home_wifi_only"
 
-/** What she set on the Settings screen, kept between visits. The password is kept only in [secrets], encrypted. */
-class SettingsStore(private val prefs: SharedPreferences, private val secrets: SharedPreferences) {
+/**
+ * What she set on the Settings screen, kept between visits. The password is kept only in the encrypted preferences
+ * [openSecrets] opens, the first time the password is read or saved.
+ */
+class SettingsStore(private val prefs: SharedPreferences, openSecrets: () -> SharedPreferences) {
+
+    constructor(prefs: SharedPreferences, secrets: SharedPreferences) : this(prefs, { secrets })
+
+    private val secrets by lazy(openSecrets)
+
+    /** Whether she has entered a server and a share, so there is somewhere to send to. Reads no password. */
+    val shareSetUp: Boolean
+        get() {
+            val samba = SambaSettings(
+                server = prefs.getString(SERVER, null).orEmpty(),
+                share = prefs.getString(SHARE, null).orEmpty(),
+            ).tidied()
+            return samba.server.isNotEmpty() && samba.share.isNotEmpty()
+        }
 
     var samba: SambaSettings
         get() {

@@ -49,6 +49,24 @@ class MoneyViewModelTest {
     }
 
     @Test
+    fun aSavedPurchaseIsQueuedForTheShareAndOneThatFailsItsChecksIsNot() = runBlocking {
+        val purchases = Purchases(folder.root, Clock.systemUTC())
+        val queued = mutableListOf<String>()
+        val money = MoneyViewModel(
+            purchases,
+            receiptFrom = { error("No receipt in this test") },
+            sendPurchase = { queued += it; true },
+            io = Dispatchers.Unconfined,
+        )
+
+        money.add(form.copy(pieces = "0"), null)
+        assertEquals(emptyList<String>(), queued)
+
+        money.add(form, null)
+        assertEquals(listOf(purchases.all().single().id), queued)
+    }
+
+    @Test
     fun theTotalsStartOnTheNewestYearAndSwitchToTheYearShePicks() = runBlocking {
         val money = MoneyViewModel(
             Purchases(folder.root, Clock.systemUTC()),

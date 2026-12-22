@@ -10,6 +10,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
+import java.io.FileNotFoundException
 import java.math.BigDecimal
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -21,6 +22,9 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 internal const val PURCHASE_JSON = "purchase.json"
+
+/** The folder on the share that holds a folder for each purchase. */
+internal const val PURCHASES = "Purchases"
 
 /** A receipt image to keep with a purchase: [write] writes it into the file it is given, named receipt.[extension]. */
 class Receipt(val extension: String, val write: (File) -> Unit)
@@ -98,6 +102,42 @@ class Purchases(
         val name = purchase.receipt ?: return null
         val folder = purchaseFolders().firstOrNull { idOfFolder(it.name) == purchase.id } ?: return null
         return File(folder, name).takeIf { it.isFile }
+    }
+
+    /**
+     * Sends purchase [id]'s folder to Purchases/ on [remote]: its receipt (kept if already there whole), then
+     * purchase.json last, so a folder without one never finished sending. Throws if anything fails.
+     */
+    fun send(id: String, remote: RemoteFiles) {
+        val folder = purchaseFolders().firstOrNull { idOfFolder(it.name) == id && readPurchase(it) != null }
+            ?: throw FileNotFoundException("No purchase $id on the phone")
+        val path = "$PURCHASES/${folder.name}"
+        remote.makeFolders(path)
+        val json = File(folder, PURCHASE_JSON)
+        folder.listFiles().orEmpty().filter { it.isFile && it != json }.forEach { file ->
+            val to = "$path/${file.name}"
+            if (remote.size(to) != file.length()) remote.put(to, file.length()) { file.inputStream() }
+        }
+        remote.put("$path/$PURCHASE_JSON", json.length()) { json.inputStream() }
+    }
+
+    /**
+     * Puts [purchase], brought back from the share, on the phone in a folder named [name], with its receipt written
+     * by [fetch] (which may leave it out). Nothing of it is kept if [fetch] fails.
+     */
+    fun restore(name: String, purchase: Purchase, fetch: (file: String, into: File) -> Unit) {
+        val folder = File(root, name)
+        // Made under a hidden name and moved into place once whole, as one she adds is.
+        val coming = File(root, ".restoring-$name")
+        coming.deleteRecursively()
+        coming.mkdirs()
+        try {
+            purchase.receipt?.let { fetch(it, File(coming, it)) }
+            File(coming, PURCHASE_JSON).writeText(PurchaseJson.encode(purchase))
+            Files.move(coming.toPath(), folder.toPath(), StandardCopyOption.ATOMIC_MOVE)
+        } finally {
+            coming.deleteRecursively()
+        }
     }
 
     /** The purchase with this [id]; null if it isn't on the phone. */

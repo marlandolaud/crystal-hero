@@ -36,6 +36,8 @@ class MoneyViewModel(
     private val makeReport: (year: Int) -> List<File> = { error("No reports") },
     /** Queues a year's report to be sent to the share; false if the share isn't set up (see SendReport.send). */
     private val sendReport: (year: Int) -> Boolean = { false },
+    /** Queues a purchase to be kept on the share too; false if the share isn't set up (see SendPurchase.send). */
+    private val sendPurchase: (id: String) -> Boolean = { false },
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val _summaries = MutableStateFlow<List<PurchaseSummary>?>(null)
@@ -95,8 +97,8 @@ class MoneyViewModel(
     }
 
     /**
-     * Logs a purchase from [form], with the receipt at [receipt] if she picked one. Returns what happened; null if
-     * the receipt couldn't be read, when nothing is saved.
+     * Logs a purchase from [form], with the receipt at [receipt] if she picked one, and queues it to be kept on the
+     * share. Returns what happened; null if the receipt couldn't be read, when nothing is saved.
      */
     suspend fun add(form: PurchaseForm, receipt: Uri?): PurchaseResult? {
         val result = try {
@@ -107,7 +109,10 @@ class MoneyViewModel(
             // Android took back the permission to read it, e.g. once the app was restored after being closed.
             null
         }
-        if (result is PurchaseResult.Saved) refresh()
+        if (result is PurchaseResult.Saved) {
+            withContext(io) { sendPurchase(result.purchase.id) }
+            refresh()
+        }
         return result
     }
 

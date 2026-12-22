@@ -26,6 +26,34 @@ class SettingsStoreTest {
     private val samba = SambaSettings("192.168.1.20", "media", "Crystals", "crystal", "secret")
 
     @Test
+    fun theShareIsSetUpOnceItHasAServerAndAShareName() {
+        assertFalse(store().shareSetUp)
+        store().samba = samba.copy(share = " / ")
+        assertFalse(store().shareSetUp)
+        store().samba = samba.copy(server = "  ")
+        assertFalse(store().shareSetUp)
+
+        store().samba = samba
+
+        assertTrue(store().shareSetUp)
+    }
+
+    @Test
+    fun askingWhetherTheShareIsSetUpLeavesTheEncryptedPasswordUnopened() {
+        store().samba = samba
+        var opened = false
+        val unopened = SettingsStore(prefs) {
+            opened = true
+            secrets
+        }
+
+        assertTrue(unopened.shareSetUp)
+        assertFalse(opened)
+        assertEquals("secret", unopened.samba.password)
+        assertTrue(opened)
+    }
+
+    @Test
     fun beforeAnythingIsSavedTheSettingsAreBlank() {
         assertEquals(SambaSettings(), store().samba)
     }

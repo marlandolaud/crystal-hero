@@ -96,7 +96,7 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                     app.settings,
                     app.sambaShare,
                     rebuildFromShare = { progress ->
-                        app.shareFiles()?.let { ShareRebuild(app.listings).rebuild(it, ::writeThumbnail, progress) }
+                        app.shareFiles()?.let { ShareRebuild(app.listings, app.purchases).rebuild(it, ::writeThumbnail, progress) }
                     },
                     onRebuilt = viewModel::reload,
                 )
@@ -529,6 +529,7 @@ private fun moneyViewModel(owner: ViewModelStoreOwner): MoneyViewModel {
             totals = app.listings::moneyTotals,
             makeReport = app.yearEndReports::make,
             sendReport = app.sendReport::send,
+            sendPurchase = app.sendPurchase::send,
         ) }
 }
 

@@ -31,6 +31,27 @@ class RebuildMessageTest {
     }
 
     @Test
+    fun `purchases brought back are counted with the listings`() {
+        assertEquals(
+            "Added 3 listings and 2 purchases from the share",
+            rebuildMessage(RebuildResult(added = 3, incomplete = 0, purchases = 2)),
+        )
+        assertEquals(
+            "Added 1 listing and 1 purchase from the share",
+            rebuildMessage(RebuildResult(added = 1, incomplete = 0, purchases = 1)),
+        )
+    }
+
+    @Test
+    fun `purchases brought back without listings are counted alone`() {
+        assertEquals(
+            "Added 2 purchases from the share · Skipped 1 incomplete folder",
+            rebuildMessage(RebuildResult(added = 0, incomplete = 1, purchases = 2)),
+        )
+        assertEquals("Added 1 purchase from the share", rebuildMessage(RebuildResult(added = 0, incomplete = 0, purchases = 1)))
+    }
+
+    @Test
     fun `a share that can't be reached says to check the Wi-Fi`() {
         assertEquals(
             "Couldn't reach the share. Check you're on home Wi-Fi, then try again.",
