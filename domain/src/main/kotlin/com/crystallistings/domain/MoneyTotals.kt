@@ -115,8 +115,11 @@ private fun unsoldStock(listings: List<Listing>, year: Int, today: LocalDate, zo
     return "Unsold stock $whenHeld: ${dollars(value)} at cost"
 }
 
-/** The years the Money screen offers: this year, and every year she made a listing or a sale in, newest first. */
-fun moneyYears(listings: List<Listing>, today: LocalDate, zone: ZoneId): List<Int> =
-    (listings.flatMap { listOfNotNull(it.createdAt.atZone(zone).year, it.sale?.date?.year) } + today.year)
+/**
+ * The years the Money screen offers: this year, and every year she made a listing, a sale or a bulk purchase in
+ * ([purchases]), newest first, so each can have its year-end report.
+ */
+fun moneyYears(listings: List<Listing>, today: LocalDate, zone: ZoneId, purchases: List<Purchase> = emptyList()): List<Int> =
+    (listings.flatMap { listOfNotNull(it.createdAt.atZone(zone).year, it.sale?.date?.year) } + purchases.map { it.date.year } + today.year)
         .distinct()
         .sortedDescending()

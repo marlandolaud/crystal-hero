@@ -107,12 +107,23 @@ fun CrystalApp(viewModel: ListingsViewModel) {
             val money = moneyViewModel(entry)
             val purchases by money.summaries.collectAsState()
             val year by money.year.collectAsState()
+            val report by money.report.collectAsState()
+            val context = LocalContext.current
+            val scope = rememberCoroutineScope()
             MoneyScreen(
                 purchases = purchases,
                 onBack = { nav.popBackStack() },
                 onAddPurchase = { nav.navigate(ADD_PURCHASE) },
                 year = year,
                 onPickYear = money::pickYear,
+                onYearEndReport = {
+                    year?.year?.let { picked ->
+                        scope.launch {
+                            money.yearEndReport(picked)?.let { context.startActivity(reportShareChooser(context, it)) }
+                        }
+                    }
+                },
+                report = report,
             )
         }
         composable(ADD_PURCHASE) {
@@ -514,8 +525,10 @@ private fun moneyViewModel(owner: ViewModelStoreOwner): MoneyViewModel {
             app.purchases,
             receiptFrom = { receiptFrom(app.contentResolver, it) },
             madeFrom = app.listings::madeFrom,
-            years = app.listings::moneyYears,
+            years = { app.listings.moneyYears(app.purchases.all()) },
             totals = app.listings::moneyTotals,
+            makeReport = app.yearEndReports::make,
+            sendReport = app.sendReport::send,
         ) }
 }
 

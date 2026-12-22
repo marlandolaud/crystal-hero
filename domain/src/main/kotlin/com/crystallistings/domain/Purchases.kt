@@ -93,6 +93,13 @@ class Purchases(
         purchaseFolders().mapNotNull(::readPurchase)
             .sortedWith(compareByDescending<Purchase> { it.date }.thenByDescending { it.createdAt })
 
+    /** [purchase]'s receipt image in its folder; null if it has none, or it isn't on the phone. */
+    fun receiptFile(purchase: Purchase): File? {
+        val name = purchase.receipt ?: return null
+        val folder = purchaseFolders().firstOrNull { idOfFolder(it.name) == purchase.id } ?: return null
+        return File(folder, name).takeIf { it.isFile }
+    }
+
     /** The purchase with this [id]; null if it isn't on the phone. */
     fun get(id: String): Purchase? = all().firstOrNull { it.id == id }
 
@@ -105,7 +112,7 @@ class Purchases(
             val made = madeFrom[purchase.id].orEmpty()
             PurchaseSummary(
                 id = purchase.id,
-                title = titleOf(purchase),
+                title = purchase.title,
                 meta = "${purchase.supplier.label} · ${dateOf(purchase)} · ${dollars(purchase.costPerPiece)} each · " +
                     "${piecesLeft(purchase, made)} left",
                 total = dollars(purchase.total),
@@ -119,16 +126,10 @@ class Purchases(
             val left = piecesLeft(purchase, madeFrom[purchase.id].orEmpty())
             PurchaseChoice(
                 id = purchase.id,
-                label = "${titleOf(purchase)} · ${purchase.supplier.label} · ${dateOf(purchase)} ($left left)",
+                label = "${purchase.title} · ${purchase.supplier.label} · ${dateOf(purchase)} ($left left)",
                 cost = dollars(purchase.costPerPiece),
             )
         }
-
-    /** "Quartz points, 30 pcs", or just "30 pcs" with no name. */
-    private fun titleOf(purchase: Purchase): String {
-        val pieces = if (purchase.pieces == 1) "1 pc" else "${purchase.pieces} pcs"
-        return if (purchase.name.isEmpty()) pieces else "${purchase.name}, $pieces"
-    }
 
     /** "Nov 28", with the year for one bought in another year. */
     private fun dateOf(purchase: Purchase): String =

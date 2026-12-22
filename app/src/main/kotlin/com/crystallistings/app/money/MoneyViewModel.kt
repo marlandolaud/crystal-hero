@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
 
 /** Runs [Purchases] (blocking file work) off the main thread for the Money and Add purchase screens. */
@@ -31,6 +32,10 @@ class MoneyViewModel(
     private val years: () -> List<Int> = { emptyList() },
     /** The Money screen's totals for a year (see Listings.moneyTotals). */
     private val totals: (year: Int) -> MoneyTotals = { error("No totals") },
+    /** Makes a year's report on the phone, returning its CSV and PDF (see YearEndReports.make). */
+    private val makeReport: (year: Int) -> List<File> = { error("No reports") },
+    /** Queues a year's report to be sent to the share; false if the share isn't set up (see SendReport.send). */
+    private val sendReport: (year: Int) -> Boolean = { false },
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val _summaries = MutableStateFlow<List<PurchaseSummary>?>(null)
@@ -61,6 +66,34 @@ class MoneyViewModel(
 
     private fun yearOf(year: Int) = MoneyYear(year, years(), totals(year))
 
+    private val _report = MutableStateFlow<ReportState>(ReportState.None)
+
+    /** How the year-end report she asked for last is coming along. */
+    val report: StateFlow<ReportState> = _report
+
+    /**
+     * Makes [year]'s year-end report on the phone and queues it to be sent to the share. Returns its CSV and PDF, to
+     * be shared; null if it couldn't be made, when [report] says why.
+     */
+    suspend fun yearEndReport(year: Int): List<File>? {
+        _report.value = ReportState.Making
+        val files = try {
+            withContext(io) { makeReport(year) }
+        } catch (e: IOException) {
+            _report.value = ReportState.Done("Couldn't make the report: ${e.message ?: "the phone's storage failed"}")
+            return null
+        }
+        val queued = withContext(io) { sendReport(year) }
+        _report.value = ReportState.Done(
+            if (queued) {
+                "Saved on the phone. A copy goes to the share, in Reports/$year."
+            } else {
+                "Saved on the phone. Set up the share in Settings to keep a copy there."
+            },
+        )
+        return files
+    }
+
     /**
      * Logs a purchase from [form], with the receipt at [receipt] if she picked one. Returns what happened; null if
      * the receipt couldn't be read, when nothing is saved.
@@ -81,6 +114,13 @@ class MoneyViewModel(
     private suspend fun refresh() {
         _summaries.value = withContext(io) { purchases.summaries(madeFrom()) }
     }
+}
+
+/** Where the year-end report she asked for is: not asked for, being made, or made (or not), as [Done.message] says. */
+sealed interface ReportState {
+    data object None : ReportState
+    data object Making : ReportState
+    data class Done(val message: String) : ReportState
 }
 
 /** The Money screen's totals for the [year] she picked, from the [years] she can pick. */

@@ -216,11 +216,15 @@ class Listings(
         index.all().filter { it.purchaseId != null }.sortedByDescending { it.createdAt }
             .groupBy({ checkNotNull(it.purchaseId) }, { it.title })
 
+    /** Every listing in the index, sold or not. */
+    fun all(): List<Listing> = index.all()
+
     /** The Money screen's totals for [year], from every listing in the index (see [moneyTotals]). */
     fun moneyTotals(year: Int): MoneyTotals = moneyTotals(index.all(), year, LocalDate.now(clock), clock.zone)
 
-    /** The years the Money screen offers, newest first (see [moneyYears]). */
-    fun moneyYears(): List<Int> = moneyYears(index.all(), LocalDate.now(clock), clock.zone)
+    /** The years the Money screen offers, newest first, counting the years of [purchases] too (see [moneyYears]). */
+    fun moneyYears(purchases: List<Purchase> = emptyList()): List<Int> =
+        moneyYears(index.all(), LocalDate.now(clock), clock.zone, purchases)
 
     /** Records listing [id] as sold, as [form] says, in place of any sale it had. Writes nothing if the form fails its checks. */
     fun markSold(id: String, form: SaleForm): SaleResult {

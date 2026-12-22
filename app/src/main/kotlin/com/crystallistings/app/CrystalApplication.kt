@@ -6,8 +6,10 @@ import android.content.SharedPreferences
 import com.crystallistings.app.camera.CameraXCamera
 import com.crystallistings.app.camera.ListingCamera
 import com.crystallistings.app.camera.VideoSettings
+import com.crystallistings.app.money.receiptJpeg
 import com.crystallistings.app.settings.SettingsStore
 import com.crystallistings.app.settings.encryptedPrefs
+import com.crystallistings.app.sync.SendReport
 import com.crystallistings.app.sync.SendToShare
 import com.crystallistings.domain.RemoteFiles
 import com.crystallistings.domain.SambaSettings
@@ -24,6 +26,7 @@ import com.crystallistings.app.listing.ListingDatabase
 import com.crystallistings.app.listing.RoomListingIndex
 import com.crystallistings.domain.Listings
 import com.crystallistings.domain.Purchases
+import com.crystallistings.domain.YearEndReports
 import java.io.File
 import java.time.Clock
 
@@ -79,6 +82,14 @@ class CrystalApplication : Application(), ImageLoaderFactory, Configuration.Prov
 
     /** Queues listings to be sent to the share, in the background. */
     val sendToShare: SendToShare by lazy { SendToShare(WorkManager.getInstance(this)) { settings } }
+
+    /** Year-end reports, each year's CSV and PDF kept in app-private storage before they are shared and sent. */
+    val yearEndReports: YearEndReports by lazy {
+        YearEndReports(File(filesDir, "Reports"), listings, purchases, Clock.systemDefaultZone(), ::receiptJpeg)
+    }
+
+    /** Queues year-end reports to be sent to the share, in the background. */
+    val sendReport: SendReport by lazy { SendReport(WorkManager.getInstance(this)) { settings } }
 
     /** Coil, able to draw a video's thumbnail from one of its frames as well as photos. */
     override fun newImageLoader(): ImageLoader =

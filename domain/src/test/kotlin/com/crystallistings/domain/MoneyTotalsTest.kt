@@ -267,4 +267,15 @@ class MoneyTotalsTest {
 
         assertEquals(listOf(2027, 2026), moneyYears(listings, today, zone))
     }
+
+    @Test
+    fun `a year she only bought stock in is offered too, so its purchases can be reported`() {
+        val bought = Purchase(
+            id = "p1", name = "", date = LocalDate.parse("2023-05-01"), supplier = Supplier.Ebay,
+            itemCost = BigDecimal.TEN, shipping = BigDecimal.ZERO, duties = BigDecimal.ZERO, salesTax = BigDecimal.ZERO,
+            pieces = 5, notes = "", costPerPieceOverride = null, receipt = null, createdAt = Instant.parse("2023-05-01T12:00:00Z"),
+        )
+
+        assertEquals(listOf(2026, 2025, 2023), moneyYears(seeded, today, zone, purchases = listOf(bought)))
+    }
 }

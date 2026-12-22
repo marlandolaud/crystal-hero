@@ -70,19 +70,19 @@ class ShareUpload(private val listings: Listings, private val clock: Clock) {
         remote.put("$folder/$LISTING_JSON", json.size.toLong()) { json.inputStream() }
         return listings.markUploaded(id, uploaded.uploadedAt!!)
     }
+}
 
-    /**
-     * Writes [open]'s bytes, [size] of them, to [path] on the share: first as a .part file, renamed to [path]
-     * only once the share has all of it. A part that isn't all there is deleted.
-     */
-    private fun RemoteFiles.put(path: String, size: Long, open: () -> InputStream) {
-        val part = "$path.part"
-        open().use { write(part, it) }
-        val landed = size(part)
-        if (landed != size) {
-            delete(part)
-            throw UploadCheckFailed("${path.substringAfterLast('/')} is $landed bytes on the share, not $size")
-        }
-        rename(part, path)
+/**
+ * Writes [open]'s bytes, [size] of them, to [path] on the share: first as a .part file, renamed to [path] only once the
+ * share has all of it. A part that isn't all there is deleted.
+ */
+internal fun RemoteFiles.put(path: String, size: Long, open: () -> InputStream) {
+    val part = "$path.part"
+    open().use { write(part, it) }
+    val landed = size(part)
+    if (landed != size) {
+        delete(part)
+        throw UploadCheckFailed("${path.substringAfterLast('/')} is $landed bytes on the share, not $size")
     }
+    rename(part, path)
 }

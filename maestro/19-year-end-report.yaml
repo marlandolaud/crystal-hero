@@ -1,0 +1,46 @@
+# Year-end report: one tap makes the year's CSV and PDF, opens the share sheet with them, and says where they are kept.
+appId: com.crystallistings.app
+---
+- launchApp:
+    clearState: true
+# Slow emulators sometimes show a system "isn't responding" dialog for another app
+# (often the launcher) over ours. Close it if it's there; it isn't part of this app.
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Close app"
+- tapOn: "New listing"
+- tapOn: "Title"
+- inputText: "Quartz necklace"
+- hideKeyboard
+- tapOn: "Price"
+- inputText: "24"
+- hideKeyboard
+- tapOn: "Cost"
+- inputText: "8"
+- hideKeyboard
+- tapOn: "Save"
+- tapOn: "Quartz necklace"
+- scrollUntilVisible:
+    element: "Mark as sold"
+    centerElement: true
+- tapOn: "Mark as sold"
+- tapOn: "Save"
+- scrollUntilVisible:
+    element: "Back"
+    direction: UP
+- tapOn: "Back"
+- tapOn: "Money and profit"
+- scrollUntilVisible:
+    element: "Year-end report \\(CSV \\+ PDF\\)"
+- tapOn: "Year-end report \\(CSV \\+ PDF\\)"
+# The system share sheet opens over the app, offering the two files.
+- extendedWaitUntil:
+    visible: ".*(Share|2 files|Nearby).*"
+    timeout: 10000
+- back
+# No share set up in Settings, so the report is kept only on the phone, and Money says how to keep a copy.
+- scrollUntilVisible:
+    element: "Saved on the phone. Set up the share in Settings to keep a copy there."
+- assertVisible: "Saved on the phone. Set up the share in Settings to keep a copy there."

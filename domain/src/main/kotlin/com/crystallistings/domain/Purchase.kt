@@ -47,6 +47,12 @@ data class Purchase(
 
     /** What one piece cost: her own figure if she set one, otherwise the even split. */
     val costPerPiece: BigDecimal get() = costPerPieceOverride ?: evenSplit
+
+    /** "Quartz points, 30 pcs", or just "30 pcs" with no name. */
+    val title: String get() {
+        val count = if (pieces == 1) "1 pc" else "$pieces pcs"
+        return if (name.isEmpty()) count else "$name, $count"
+    }
 }
 
 internal fun evenSplit(total: BigDecimal, pieces: Int): BigDecimal =

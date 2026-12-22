@@ -103,6 +103,69 @@ class MoneyViewModelTest {
         io.close()
     }
 
+    private fun reporting(make: (Int) -> List<java.io.File>, send: (Int) -> Boolean = { true }) = MoneyViewModel(
+        Purchases(folder.root, Clock.systemUTC()),
+        receiptFrom = { error("No receipt in this test") },
+        makeReport = make,
+        sendReport = send,
+        io = Dispatchers.Unconfined,
+    )
+
+    @Test
+    fun noReportHasBeenAskedForToStartWith() {
+        assertEquals(ReportState.None, reporting(make = { error("not made") }).report.value)
+    }
+
+    @Test
+    fun aReportIsMakingWhileItIsMade() = runBlocking {
+        lateinit var money: MoneyViewModel
+        var whileMade: ReportState? = null
+        money = reporting(make = { whileMade = money.report.value; emptyList() })
+
+        money.yearEndReport(2026)
+
+        assertEquals(ReportState.Making, whileMade)
+    }
+
+    @Test
+    fun aMadeReportIsReturnedAndQueuedForTheShareForThatYear() = runBlocking {
+        val made = listOf(java.io.File("a.csv"), java.io.File("a.pdf"))
+        val queued = mutableListOf<Int>()
+        val money = reporting(make = { made }, send = { queued += it; true })
+
+        assertEquals(made, money.yearEndReport(2025))
+        assertEquals(listOf(2025), queued)
+        assertEquals(ReportState.Done("Saved on the phone. A copy goes to the share, in Reports/2025."), money.report.value)
+    }
+
+    @Test
+    fun withNoShareSetUpItSaysHowToKeepACopy() = runBlocking {
+        val money = reporting(make = { emptyList() }, send = { false })
+
+        money.yearEndReport(2026)
+
+        assertEquals(ReportState.Done("Saved on the phone. Set up the share in Settings to keep a copy there."), money.report.value)
+    }
+
+    @Test
+    fun aReportThatCantBeWrittenSaysWhyAndIsntSent() = runBlocking {
+        var sent = false
+        val money = reporting(make = { throw java.io.IOException("No space left on device") }, send = { sent = true; true })
+
+        assertNull(money.yearEndReport(2026))
+        assertEquals(ReportState.Done("Couldn't make the report: No space left on device"), money.report.value)
+        assertEquals(false, sent)
+    }
+
+    @Test
+    fun aFailureWithNoReasonStillSaysSomething() = runBlocking {
+        val money = reporting(make = { throw java.io.IOException() })
+
+        money.yearEndReport(2026)
+
+        assertEquals(ReportState.Done("Couldn't make the report: the phone's storage failed"), money.report.value)
+    }
+
     private fun waitUntil(done: () -> Boolean) {
         repeat(500) {
             shadowOf(Looper.getMainLooper()).idle()

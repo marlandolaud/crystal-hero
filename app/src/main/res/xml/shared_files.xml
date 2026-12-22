@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only the listing folders, where the photos and videos are, are ever shared. -->
+<!-- Only the listing folders, where the photos and videos are, and the year-end reports are ever shared. -->
 <paths>
     <files-path name="listings" path="Crystals/" />
+    <files-path name="reports" path="Reports/" />
 </paths>

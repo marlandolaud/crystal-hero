@@ -99,7 +99,7 @@ private fun Bitmap.scaledToFit(maxSide: Int): Bitmap {
 }
 
 /** This bitmap turned and mirrored by [orientation]. */
-private fun Bitmap.oriented(orientation: Orientation): Bitmap =
+internal fun Bitmap.oriented(orientation: Orientation): Bitmap =
     Bitmap.createBitmap(this, 0, 0, width, height, orientation.matrix(), true)
 
 /** Mirrors first, then turns clockwise, as [Orientation] does. */

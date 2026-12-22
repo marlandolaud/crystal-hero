@@ -64,7 +64,7 @@ private val ProfitGreen = Color(0xFF1F7A4D)
 /**
  * Money: the totals for the [year] she picked (null while they are read), with a year picker ([onPickYear]); then her
  * bulk purchases, newest first ([purchases]; null while they are read), each with the listings made from it, with Add
- * purchase. The year-end report comes later.
+ * purchase; and last Year-end report ([onYearEndReport]) for the year picked, saying how the last one went ([report]).
  */
 @Composable
 fun MoneyScreen(
@@ -73,6 +73,8 @@ fun MoneyScreen(
     onAddPurchase: () -> Unit,
     year: MoneyYear? = null,
     onPickYear: (Int) -> Unit = {},
+    onYearEndReport: (() -> Unit)? = null,
+    report: ReportState = ReportState.None,
 ) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(
@@ -120,8 +122,32 @@ fun MoneyScreen(
                     )
                     else -> PurchaseList(purchases)
                 }
+                if (year != null && onYearEndReport != null) YearEndReport(onYearEndReport, report)
             }
         }
+    }
+}
+
+/** The Year-end report button, off while one is being made, and what came of the last one. */
+@Composable
+private fun YearEndReport(onClick: () -> Unit, report: ReportState) {
+    val making = report == ReportState.Making
+    Button(
+        onClick = onClick,
+        enabled = !making,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 14.dp).height(52.dp),
+    ) {
+        Icon(DownloadIcon, contentDescription = null, Modifier.size(20.dp))
+        Text(
+            if (making) "Making the report…" else "Year-end report (CSV + PDF)",
+            Modifier.padding(start = 8.dp),
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+    if (report is ReportState.Done) {
+        Text(report.message, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -295,6 +321,20 @@ private val ReceiptIcon: ImageVector by lazy {
         lineTo(15f, 19f); lineTo(12f, 21f); lineTo(9f, 19f); lineTo(6f, 21f); close()
         moveTo(9f, 8f); horizontalLineTo(15f)
         moveTo(9f, 12f); horizontalLineTo(15f)
+    }.build()
+}
+
+/** The download arrow drawn on docs/mockups' Year-end report button. */
+private val DownloadIcon: ImageVector by lazy {
+    ImageVector.Builder("Download", 20.dp, 20.dp, 24f, 24f).path(
+        stroke = SolidColor(Color.Black),
+        strokeLineWidth = 2f,
+        strokeLineCap = StrokeCap.Round,
+        strokeLineJoin = StrokeJoin.Round,
+    ) {
+        moveTo(12f, 4f); verticalLineTo(16f)
+        moveTo(7f, 11f); lineTo(12f, 16f); lineTo(17f, 11f)
+        moveTo(5f, 20f); horizontalLineTo(19f)
     }.build()
 }
 

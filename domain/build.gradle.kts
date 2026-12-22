@@ -13,6 +13,8 @@ dependencies {
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
+    // Reads the PDFs the app writes back, to check what is in them.
+    testImplementation(libs.pdfbox)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
