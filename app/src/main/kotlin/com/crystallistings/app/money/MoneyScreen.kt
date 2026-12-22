@@ -5,6 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,17 +19,25 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -35,21 +46,34 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.crystallistings.domain.MoneyTotals
 import com.crystallistings.domain.PurchaseSummary
 
 // Colours from docs/mockups.
 private val ChipFill = Color(0xFFEEE9FA)
 private val IconFill = Color(0xFFF1EEFA)
+private val ChipBorder = Color(0xFFE3E0EC)
+private val BarTrack = Color(0xFFF0EDF5)
+private val ProfitGreen = Color(0xFF1F7A4D)
 
 /**
- * Money: her bulk purchases, newest first ([purchases]; null while they are read), each with the listings made from
- * it, with Add purchase. Profit, sales and the year-end report come later.
+ * Money: the totals for the [year] she picked (null while they are read), with a year picker ([onPickYear]); then her
+ * bulk purchases, newest first ([purchases]; null while they are read), each with the listings made from it, with Add
+ * purchase. The year-end report comes later.
  */
 @Composable
-fun MoneyScreen(purchases: List<PurchaseSummary>?, onBack: () -> Unit, onAddPurchase: () -> Unit) {
+fun MoneyScreen(
+    purchases: List<PurchaseSummary>?,
+    onBack: () -> Unit,
+    onAddPurchase: () -> Unit,
+    year: MoneyYear? = null,
+    onPickYear: (Int) -> Unit = {},
+) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(
             Modifier
@@ -64,12 +88,14 @@ fun MoneyScreen(purchases: List<PurchaseSummary>?, onBack: () -> Unit, onAddPurc
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to listings")
                 }
-                Text("Money", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text("Money", Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                if (year != null) YearPicker(year, onPickYear)
             }
             Column(
                 Modifier.padding(start = 20.dp, top = 4.dp, end = 20.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (year != null) Totals(year.totals)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Bulk purchases", Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Button(
@@ -96,6 +122,120 @@ fun MoneyScreen(purchases: List<PurchaseSummary>?, onBack: () -> Unit, onAddPurc
                 }
             }
         }
+    }
+}
+
+/** The year chip at the top of Money, which opens the years she can pick. */
+@Composable
+private fun YearPicker(year: MoneyYear, onPickYear: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(Modifier.padding(end = 8.dp)) {
+        OutlinedButton(
+            onClick = { open = true },
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, ChipBorder),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+            modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "Year: ${year.year}" },
+        ) {
+            Text("${year.year}", fontWeight = FontWeight.SemiBold)
+            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, Modifier.size(18.dp))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            year.years.forEach { each ->
+                DropdownMenuItem(
+                    text = { Text("$each") },
+                    onClick = {
+                        open = false
+                        onPickYear(each)
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** The year's profit, what made it up, and its sales by platform and by month. */
+@Composable
+private fun Totals(totals: MoneyTotals) {
+    Column(Modifier.padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        TotalsCard {
+            Text(totals.heading, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                totals.profit,
+                fontSize = 34.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (totals.loss) MaterialTheme.colorScheme.error else ProfitGreen,
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Figure("Gross sales", totals.grossSales)
+                Figure("Fees + shipping", totals.feesAndShipping)
+                Figure("Cost of items sold", totals.costOfItemsSold)
+            }
+            Text(totals.unsoldStock, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            totals.missingCost?.let { Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.error) }
+        }
+        val noSales = totals.noSales
+        if (noSales != null) {
+            Text(noSales, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            TotalsCard {
+                CardHeading("Gross sales by platform")
+                totals.platforms.forEach { platform ->
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row {
+                            Text(platform.platform, Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("${platform.gross} · ${platform.sales}", fontSize = 14.sp)
+                        }
+                        Box(Modifier.fillMaxWidth().height(8.dp).background(BarTrack, RoundedCornerShape(4.dp))) {
+                            Box(
+                                Modifier.fillMaxWidth(platform.share).height(8.dp)
+                                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp)),
+                            )
+                        }
+                    }
+                }
+            }
+            TotalsCard {
+                CardHeading("By month")
+                totals.months.forEach { month ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(month.month, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "${month.sales} · Profit ${month.profit}",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text(month.gross, fontSize = 14.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TotalsCard(content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+    }
+}
+
+@Composable
+private fun CardHeading(text: String) =
+    Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+@Composable
+private fun RowScope.Figure(label: String, value: String) {
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

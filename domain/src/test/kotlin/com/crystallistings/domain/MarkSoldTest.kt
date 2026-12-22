@@ -228,5 +228,27 @@ class MarkSoldTest {
         assertThrows<IllegalStateException> { listings.undoSale("zzzz") }
         assertThrows<IllegalStateException> { listings.delete("zzzz") }
     }
-}
 
+    @Test
+    fun `the money totals count the sales and unsold stock of the listings on the phone`() {
+        val sold = created()
+        created(ListingForm("Amethyst cluster", purchaseId = "p1q2"))
+        listings.markSold(sold.id, depopSale)
+
+        val totals = listings.moneyTotals(2026)
+
+        // 24.00 + 5.50 − 3.10 − 8.00; the other listing is a piece still on hand.
+        assertEquals("$18.40", totals.profit)
+        assertEquals("Unsold stock on hand: $8.00 at cost", totals.unsoldStock)
+        assertEquals(listOf(2026), listings.moneyYears())
+    }
+
+    @Test
+    fun `the money totals take the year from the clock where she is`() {
+        // 01:00 UTC on Jan 1 2027 is still Dec 31 2026 in New York.
+        val atNewYear = Listings(root, index, Clock.fixed(Instant.parse("2027-01-01T01:00:00Z"), ZoneId.of("America/New_York")))
+
+        assertEquals(listOf(2026), atNewYear.moneyYears())
+        assertEquals("Unsold stock on hand: $0.00 at cost", atNewYear.moneyTotals(2026).unsoldStock)
+    }
+}

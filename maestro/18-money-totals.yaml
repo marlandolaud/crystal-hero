@@ -1,0 +1,54 @@
+# Money totals: selling a listing shows its profit, gross sales by platform, the month, and the stock left at cost.
+appId: com.crystallistings.app
+---
+- launchApp:
+    clearState: true
+# Slow emulators sometimes show a system "isn't responding" dialog for another app
+# (often the launcher) over ours. Close it if it's there; it isn't part of this app.
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Close app"
+- tapOn: "New listing"
+- tapOn: "Title"
+- inputText: "Quartz necklace"
+- hideKeyboard
+- tapOn: "Price"
+- inputText: "24"
+- hideKeyboard
+- tapOn: "Cost"
+- inputText: "8"
+- hideKeyboard
+- tapOn: "Save"
+- tapOn: "New listing"
+- tapOn: "Title"
+- inputText: "Amethyst ring"
+- hideKeyboard
+- tapOn: "Cost"
+- inputText: "6"
+- hideKeyboard
+- tapOn: "Save"
+- tapOn: "Quartz necklace"
+- scrollUntilVisible:
+    element: "Mark as sold"
+    centerElement: true
+- tapOn: "Mark as sold"
+- tapOn: "Platform fees"
+- inputText: "3"
+- hideKeyboard
+- tapOn: "Save"
+- scrollUntilVisible:
+    element: "Back"
+    direction: UP
+- tapOn: "Back"
+- tapOn: "Money and profit"
+- assertVisible: "Profit, year to date"
+# 24.00 − 3.00 − 8.00
+- assertVisible: "\\$13.00"
+- assertVisible: "Unsold stock on hand: \\$6.00 at cost"
+- assertVisible: "Depop"
+- assertVisible: "\\$24.00 · 1 sale"
+- scrollUntilVisible:
+    element: "By month"
+- assertVisible: "1 sale · Profit \\$13.00"

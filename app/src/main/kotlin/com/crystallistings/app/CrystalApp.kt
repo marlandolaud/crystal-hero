@@ -106,10 +106,13 @@ fun CrystalApp(viewModel: ListingsViewModel) {
         composable(MONEY) { entry ->
             val money = moneyViewModel(entry)
             val purchases by money.summaries.collectAsState()
+            val year by money.year.collectAsState()
             MoneyScreen(
                 purchases = purchases,
                 onBack = { nav.popBackStack() },
                 onAddPurchase = { nav.navigate(ADD_PURCHASE) },
+                year = year,
+                onPickYear = money::pickYear,
             )
         }
         composable(ADD_PURCHASE) {
@@ -511,6 +514,8 @@ private fun moneyViewModel(owner: ViewModelStoreOwner): MoneyViewModel {
             app.purchases,
             receiptFrom = { receiptFrom(app.contentResolver, it) },
             madeFrom = app.listings::madeFrom,
+            years = app.listings::moneyYears,
+            totals = app.listings::moneyTotals,
         ) }
 }
 
