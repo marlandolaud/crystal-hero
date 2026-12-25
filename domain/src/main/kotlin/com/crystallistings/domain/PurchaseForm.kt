@@ -24,7 +24,23 @@ data class PurchaseForm(
     val notes: String = "",
     /** Her own cost per piece; blank to split the total evenly. */
     val costPerPiece: String = "",
-)
+) {
+    companion object {
+        /** The form filled in with saved [purchase], to edit it: every amount as it was typed. */
+        fun of(purchase: Purchase) = PurchaseForm(
+            name = purchase.name,
+            date = purchase.date.toString(),
+            supplier = purchase.supplier,
+            itemCost = purchase.itemCost.toPlainString(),
+            shipping = purchase.shipping.toPlainString(),
+            duties = purchase.duties.toPlainString(),
+            salesTax = purchase.salesTax.toPlainString(),
+            pieces = purchase.pieces.toString(),
+            notes = purchase.notes,
+            costPerPiece = purchase.costPerPieceOverride?.toPlainString().orEmpty(),
+        )
+    }
+}
 
 /** Why the Add purchase form can't be saved, per field; null means the field is fine. */
 data class PurchaseErrors(
@@ -113,18 +129,53 @@ internal fun checkPurchase(form: PurchaseForm): Pair<CheckedPurchase?, PurchaseE
 
 /** The total and even split for what [form] holds so far: each null until it can be worked out. */
 fun purchaseFigures(form: PurchaseForm): PurchaseFigures {
-    val itemCost = amount(form.itemCost).getOrNull()
+    val total = totalOf(form)
+    val split = evenSplitOf(form)
+    return PurchaseFigures(total = total?.let(::dollars), evenSplit = split?.let(::dollars))
+}
+
+/** The purchase total [form] holds so far; null until it can be worked out. */
+private fun totalOf(form: PurchaseForm): BigDecimal? {
+    val itemCost = amount(form.itemCost).getOrNull() ?: return null
     val others = listOf(form.shipping, form.duties, form.salesTax).map(::amount)
-    val total = if (itemCost == null || others.any { it.isFailure }) {
-        null
-    } else {
-        others.fold(itemCost) { sum, it -> sum + (it.getOrThrow() ?: BigDecimal.ZERO) }
+    if (others.any { it.isFailure }) return null
+    return others.fold(itemCost) { sum, it -> sum + (it.getOrThrow() ?: BigDecimal.ZERO) }
+}
+
+/** The total [form] holds so far split evenly over its pieces; null until both can be worked out. */
+private fun evenSplitOf(form: PurchaseForm): BigDecimal? {
+    val total = totalOf(form) ?: return null
+    val pieces = pieces(form.pieces) ?: return null
+    return evenSplit(total, pieces)
+}
+
+/** What one piece costs by [form] so far: her own figure if she typed one, else the even split; null until known. */
+private fun pieceCostOf(form: PurchaseForm): BigDecimal? {
+    val hers = amount(form.costPerPiece)
+    return if (hers.isFailure) null else hers.getOrThrow() ?: evenSplitOf(form)
+}
+
+/**
+ * The line above Save on Edit purchase while [form]'s piece cost isn't [saved]'s: "Saving updates the cost of 3
+ * listings, 2 of them sold", for the [listings] made from it, [sold] of them sold. Null with none, or while the piece
+ * cost is unchanged or can't be worked out.
+ */
+fun pieceCostNotice(form: PurchaseForm, saved: Purchase, listings: Int, sold: Int): String? {
+    val cost = pieceCostOf(form) ?: return null
+    if (listings == 0 || cost.compareTo(saved.costPerPiece) == 0) return null
+    val updates = "Saving updates the cost of " + if (listings == 1) "1 listing" else "$listings listings"
+    return when {
+        sold == 0 -> updates
+        listings == 1 -> "$updates, which has sold"
+        else -> "$updates, $sold of them sold"
     }
-    val pieces = pieces(form.pieces)
-    return PurchaseFigures(
-        total = total?.let(::dollars),
-        evenSplit = if (total != null && pieces != null) dollars(evenSplit(total, pieces)) else null,
-    )
+}
+
+/** "3 listings are made from this purchase" (or "1 listing is"); null for none. */
+fun madeFromPurchase(listings: Int): String? = when (listings) {
+    0 -> null
+    1 -> "1 listing is made from this purchase"
+    else -> "$listings listings are made from this purchase"
 }
 
 /** [amount] as the screens show money: $1,284.50. */

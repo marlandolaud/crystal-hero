@@ -5,12 +5,15 @@ import android.net.Uri
 import android.webkit.MimeTypeMap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.crystallistings.domain.Listing
 import com.crystallistings.domain.MoneyTotals
+import com.crystallistings.domain.Purchase
 import com.crystallistings.domain.PurchaseForm
 import com.crystallistings.domain.PurchaseResult
 import com.crystallistings.domain.PurchaseSummary
 import com.crystallistings.domain.Purchases
 import com.crystallistings.domain.Receipt
+import com.crystallistings.domain.ReceiptChange
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -20,6 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.math.BigDecimal
 
 /** Runs [Purchases] (blocking file work) off the main thread for the Money and Add purchase screens. */
 class MoneyViewModel(
@@ -38,6 +42,10 @@ class MoneyViewModel(
     private val sendReport: (year: Int) -> Boolean = { false },
     /** Queues a purchase to be kept on the share too; false if the share isn't set up (see SendPurchase.send). */
     private val sendPurchase: (id: String) -> Boolean = { false },
+    /** The listings made from a purchase, by its id, sold or not. */
+    private val listingsFrom: (purchaseId: String) -> List<Listing> = { emptyList() },
+    /** Gives the listings made from a purchase its new piece cost (see Listings.changePieceCost). */
+    private val changePieceCost: (purchaseId: String, cost: BigDecimal) -> Int = { _, _ -> 0 },
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val _summaries = MutableStateFlow<List<PurchaseSummary>?>(null)
@@ -116,6 +124,46 @@ class MoneyViewModel(
         return result
     }
 
+    /** Purchase [id] to edit, with how many listings are made from it and how many of those sold; null if it's gone. */
+    suspend fun editing(id: String): PurchaseEditing? = withContext(io) {
+        purchases.get(id)?.let { purchase ->
+            val made = listingsFrom(id)
+            PurchaseEditing(purchase, linked = made.size, sold = made.count { it.sale != null })
+        }
+    }
+
+    /**
+     * Changes purchase [id] to what [form] holds, its receipt replaced by the one at [picked], or taken away if
+     * [removed]. Once saved it is queued for the share again, its listings get its new piece cost, and Money is read
+     * again. Returns what happened; null if the receipt couldn't be read, when nothing is saved.
+     */
+    suspend fun update(id: String, form: PurchaseForm, picked: Uri?, removed: Boolean): PurchaseResult? {
+        val result = try {
+            withContext(io) {
+                val receipt = when {
+                    picked != null -> ReceiptChange.Replace(receiptFrom(picked))
+                    removed -> ReceiptChange.Remove
+                    else -> ReceiptChange.Keep
+                }
+                purchases.update(id, form, receipt, linked = listingsFrom(id).size)
+            }
+        } catch (e: IOException) {
+            null
+        } catch (e: SecurityException) {
+            null
+        }
+        if (result is PurchaseResult.Saved) {
+            withContext(io) {
+                sendPurchase(id)
+                changePieceCost(id, result.purchase.costPerPiece)
+            }
+            refresh()
+            // A sold listing's new cost changes the profit.
+            _year.value?.let { shown -> pickYear(shown.year) }
+        }
+        return result
+    }
+
     private suspend fun refresh() {
         _summaries.value = withContext(io) { purchases.summaries(madeFrom()) }
     }
@@ -127,6 +175,9 @@ sealed interface ReportState {
     data object Making : ReportState
     data class Done(val message: String) : ReportState
 }
+
+/** A saved [purchase] opened to edit, with the [linked] listings made from it, [sold] of them sold. */
+data class PurchaseEditing(val purchase: Purchase, val linked: Int, val sold: Int)
 
 /** The Money screen's totals for the [year] she picked, from the [years] she can pick. */
 data class MoneyYear(val year: Int, val years: List<Int>, val totals: MoneyTotals)

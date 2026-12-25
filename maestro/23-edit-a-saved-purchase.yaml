@@ -1,0 +1,59 @@
+# Editing a saved purchase: she logs a purchase from a listing, then opens it on Money, raises its shipping, and sees
+# the new total on Money and the new piece cost on the listing made from it.
+appId: com.crystallistings.app
+---
+- launchApp:
+    clearState: true
+# Slow emulators sometimes show a system "isn't responding" dialog for another app
+# (often the launcher) over ours. Close it if it's there; it isn't part of this app.
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Close app"
+- tapOn: "New listing"
+- tapOn: "Title"
+- inputText: "Quartz necklace"
+- hideKeyboard
+- tapOn: "From bulk purchase"
+- tapOn: ".*New bulk purchase…"
+- tapOn: "Name"
+- inputText: "Quartz points"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Item cost"
+    centerElement: true
+- tapOn: "Item cost"
+- inputText: "240"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Pieces"
+    centerElement: true
+- tapOn: "Pieces"
+- inputText: "30"
+- hideKeyboard
+- tapOn: "Save"
+- assertVisible: "\\$8.00"
+- tapOn: "Save"
+- assertVisible: "Quartz necklace"
+- tapOn: "Money and profit"
+- tapOn: "Quartz points, 30 pcs"
+- assertVisible: "Edit purchase"
+- scrollUntilVisible:
+    element: "Shipping"
+    centerElement: true
+- tapOn: "Shipping"
+- eraseText
+- inputText: "60"
+- hideKeyboard
+- assertVisible: "Total \\$300.00 · \\$10.00 each"
+- assertVisible: "Saving updates the cost of 1 listing"
+- tapOn: "Save"
+- assertVisible: "\\$300.00"
+- assertVisible: "Alibaba · .* · \\$10.00 each · 29 left"
+- tapOn: "Back to listings"
+- tapOn: "Quartz necklace"
+- scrollUntilVisible:
+    element: "\\$10.00"
+    centerElement: true
+- assertVisible: "\\$10.00"

@@ -23,6 +23,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,8 +69,9 @@ private val FormSaver = mapSaver(
 )
 
 /**
- * Add purchase: one bulk purchase, starting from [initial] (today, from Alibaba). Shows the total and cost per piece
- * as she types, and [errors] once a save was refused. [receiptAdded] says she picked a receipt with [onPickReceipt].
+ * Add purchase, or Edit purchase ([title]): one bulk purchase, starting from [initial] (today, from Alibaba, for a new
+ * one). Shows the total and cost per piece as she types, and [errors] once a save was refused. [receiptAdded] says it
+ * has a receipt, picked with [onPickReceipt] (or taken away with [onRemoveReceipt], where she can).
  */
 @Composable
 fun AddPurchaseScreen(
@@ -83,6 +85,13 @@ fun AddPurchaseScreen(
     problem: String? = null,
     /** What Back goes back to, for those who hear the screen read out. */
     back: String = "Back to money",
+    title: String = "Add purchase",
+    /** Said under Pieces while it has no error: how many listings are made from the purchase. */
+    piecesHint: String? = null,
+    /** Said above Save for what she has typed so far, e.g. which listings saving changes; null for nothing. */
+    notice: (PurchaseForm) -> String? = { null },
+    /** Takes the receipt away; null where she can't (Add purchase). */
+    onRemoveReceipt: (() -> Unit)? = null,
 ) {
     var form by rememberSaveable(stateSaver = FormSaver) { mutableStateOf(initial) }
     val figures = purchaseFigures(form)
@@ -90,6 +99,9 @@ fun AddPurchaseScreen(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             Column(Modifier.padding(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 24.dp).imePadding()) {
+                notice(form)?.let {
+                    Text(it, Modifier.padding(bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                }
                 problem?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
                 Button(
                     onClick = { onSave(form) },
@@ -114,7 +126,7 @@ fun AddPurchaseScreen(
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = back)
                 }
-                Text("Add purchase", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             }
             Column(
                 Modifier.padding(start = 20.dp, top = 4.dp, end = 20.dp, bottom = 20.dp),
@@ -135,7 +147,7 @@ fun AddPurchaseScreen(
                 Money("Shipping", form.shipping, errors.shipping) { form = form.copy(shipping = it) }
                 Money("Import duties or customs fees", form.duties, errors.duties) { form = form.copy(duties = it) }
                 Money("Sales tax", form.salesTax, errors.salesTax) { form = form.copy(salesTax = it) }
-                Field("Pieces", form.pieces, KeyboardType.Number, errors.pieces) { form = form.copy(pieces = it) }
+                Field("Pieces", form.pieces, KeyboardType.Number, errors.pieces, hint = piecesHint) { form = form.copy(pieces = it) }
                 figures.total?.let { total ->
                     Text(
                         listOfNotNull("Total $total", figures.evenSplit?.let { "$it each" }).joinToString(" · "),
@@ -157,6 +169,9 @@ fun AddPurchaseScreen(
                         fontSize = 14.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (receiptAdded && onRemoveReceipt != null) {
+                        TextButton(onClick = onRemoveReceipt) { Text("Remove receipt", fontWeight = FontWeight.SemiBold) }
+                    }
                     OutlinedButton(onClick = onPickReceipt, shape = RoundedCornerShape(12.dp)) {
                         Text(if (receiptAdded) "Change receipt" else "Add receipt", fontWeight = FontWeight.SemiBold)
                     }

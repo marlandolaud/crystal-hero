@@ -28,6 +28,7 @@ import com.crystallistings.app.editor.writeThumbnail
 import com.crystallistings.app.money.AddPurchaseScreen
 import com.crystallistings.app.money.MoneyScreen
 import com.crystallistings.app.money.MoneyViewModel
+import com.crystallistings.app.money.PurchaseEditing
 import com.crystallistings.app.money.receiptFrom
 import com.crystallistings.app.settings.SettingsScreen
 import com.crystallistings.app.settings.SettingsViewModel
@@ -40,6 +41,8 @@ import com.crystallistings.domain.PurchaseChoice
 import com.crystallistings.domain.PurchaseErrors
 import com.crystallistings.domain.PurchaseForm
 import com.crystallistings.domain.PurchaseResult
+import com.crystallistings.domain.madeFromPurchase
+import com.crystallistings.domain.pieceCostNotice
 import com.crystallistings.domain.Sale
 import com.crystallistings.domain.SaleErrors
 import com.crystallistings.domain.SaleForm
@@ -65,6 +68,7 @@ private const val EDITOR = "listing/{id}/photo/{name}"
 private const val SETTINGS = "settings"
 private const val MONEY = "money"
 private const val ADD_PURCHASE = "money/add"
+private const val EDIT_PURCHASE = "money/purchase/{id}"
 private const val NEW_PURCHASE_FOR_LISTING = "listing/purchase/new"
 private const val SALE = "listing/{id}/sale"
 
@@ -124,7 +128,14 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                     }
                 },
                 report = report,
+                onOpenPurchase = { id -> nav.navigate("money/purchase/$id") },
             )
+        }
+        composable(EDIT_PURCHASE) { entry ->
+            val id = checkNotNull(entry.arguments?.getString("id"))
+            // The Money screen's, so the list it goes back to already shows the edit.
+            val money = moneyViewModel(remember(entry) { nav.getBackStackEntry(MONEY) })
+            EditPurchaseRoute(money, id, onDone = { nav.popBackStack() })
         }
         composable(ADD_PURCHASE) {
             // The Money screen's, so the list it goes back to already has the new purchase.
@@ -530,6 +541,8 @@ private fun moneyViewModel(owner: ViewModelStoreOwner): MoneyViewModel {
             makeReport = app.yearEndReports::make,
             sendReport = app.sendReport::send,
             sendPurchase = app.sendPurchase::send,
+            listingsFrom = { id -> app.listings.all().filter { it.purchaseId == id } },
+            changePieceCost = app.listings::changePieceCost,
         ) }
 }
 
@@ -578,6 +591,73 @@ private fun AddPurchaseRoute(viewModel: MoneyViewModel, back: String = "Back to 
         },
         onBack = { onDone(null) },
         back = back,
+    )
+}
+
+/**
+ * Edit purchase: purchase [id], filled in as saved, saving through [viewModel]. Closes once saved, or shows why it
+ * couldn't be; Back closes it, changing nothing. Closes straight away if the purchase is no longer on the phone.
+ */
+@Composable
+private fun EditPurchaseRoute(viewModel: MoneyViewModel, id: String, onDone: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var editing by remember(id) { mutableStateOf<PurchaseEditing?>(null) }
+    var errors by remember { mutableStateOf(PurchaseErrors()) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    // A receipt she picked to replace the saved one, or the saved one taken away.
+    var picked by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var removed by rememberSaveable { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        // Backing out of the picker keeps the receipt she had.
+        if (uri != null) {
+            picked = uri
+            removed = false
+        }
+    }
+    LaunchedEffect(id) {
+        withContext(Dispatchers.Main.immediate) {
+            editing = viewModel.editing(id)
+            if (editing == null) onDone()
+        }
+    }
+    val shown = editing ?: return
+    AddPurchaseScreen(
+        initial = PurchaseForm.of(shown.purchase),
+        title = "Edit purchase",
+        errors = errors,
+        receiptAdded = picked != null || (!removed && shown.purchase.receipt != null),
+        problem = problem,
+        piecesHint = madeFromPurchase(shown.linked),
+        notice = { form -> pieceCostNotice(form, shown.purchase, shown.linked, shown.sold) },
+        onPickReceipt = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        onRemoveReceipt = {
+            picked = null
+            removed = true
+        },
+        onSave = { form ->
+            // One save at a time.
+            if (!saving) {
+                saving = true
+                // Main thread: navigation and Compose state are touched once it is saved.
+                scope.launch(Dispatchers.Main.immediate) {
+                    when (val result = viewModel.update(id, form, picked, removed)) {
+                        is PurchaseResult.Saved -> onDone()
+                        is PurchaseResult.Invalid -> {
+                            errors = result.errors
+                            problem = null
+                            saving = false
+                        }
+                        null -> {
+                            errors = PurchaseErrors()
+                            problem = "Couldn't read that receipt. Pick it again, or keep the one it has."
+                            saving = false
+                        }
+                    }
+                }
+            }
+        },
+        onBack = onDone,
     )
 }
 

@@ -2,6 +2,7 @@ package com.crystallistings.app.money
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,7 +47,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -75,6 +80,8 @@ fun MoneyScreen(
     onPickYear: (Int) -> Unit = {},
     onYearEndReport: (() -> Unit)? = null,
     report: ReportState = ReportState.None,
+    /** Opens a purchase, by its id, to edit it. */
+    onOpenPurchase: (String) -> Unit = {},
 ) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(
@@ -120,7 +127,7 @@ fun MoneyScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 12.dp),
                     )
-                    else -> PurchaseList(purchases)
+                    else -> PurchaseList(purchases, onOpenPurchase)
                 }
                 if (year != null && onYearEndReport != null) YearEndReport(onYearEndReport, report)
             }
@@ -266,7 +273,7 @@ private fun RowScope.Figure(label: String, value: String) {
 }
 
 @Composable
-private fun PurchaseList(purchases: List<PurchaseSummary>) {
+private fun PurchaseList(purchases: List<PurchaseSummary>, onOpen: (String) -> Unit) {
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -275,16 +282,24 @@ private fun PurchaseList(purchases: List<PurchaseSummary>) {
         Column(Modifier.padding(horizontal = 16.dp)) {
             purchases.forEachIndexed { i, purchase ->
                 if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                PurchaseRow(purchase)
+                PurchaseRow(purchase) { onOpen(purchase.id) }
             }
         }
     }
 }
 
 @Composable
-private fun PurchaseRow(purchase: PurchaseSummary) {
+private fun PurchaseRow(purchase: PurchaseSummary, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        Modifier
+            .fillMaxWidth()
+            // Not clickable(), which would merge the row's lines into one: each line, the notes in full, stays its own.
+            .pointerInput(onClick) { detectTapGestures { onClick() } }
+            .semantics {
+                role = Role.Button
+                onClick(label = "Edit purchase") { onClick(); true }
+            }
+            .padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

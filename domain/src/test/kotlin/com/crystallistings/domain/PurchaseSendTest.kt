@@ -104,4 +104,47 @@ class PurchaseSendTest {
         assertEquals("No purchase zz99 on the phone", error.message)
         assertEquals(emptyList<String>(), remote.calls)
     }
+
+    @Test
+    fun `a receipt replaced since it was sent goes again, even with the same name and size`() {
+        add(receipt = "old bytes")
+        purchases.send("p1q2", remote)
+
+        purchases.update("p1q2", quartz, ReceiptChange.Replace(Receipt("jpg") { it.writeText("new bytes") }))
+        purchases.send("p1q2", remote)
+
+        assertEquals("new bytes", remote.text("$folder/receipt.jpg"))
+        assertEquals(setOf("$folder/purchase.json", "$folder/receipt.jpg"), remote.files.keys)
+    }
+
+    @Test
+    fun `once a replaced receipt has gone, sending again keeps it as it is`() {
+        add(receipt = "old bytes")
+        purchases.update("p1q2", quartz, ReceiptChange.Replace(Receipt("jpg") { it.writeText("new bytes") }))
+        purchases.send("p1q2", remote)
+        remote.calls.clear()
+
+        purchases.send("p1q2", remote)
+
+        assertEquals(listOf("write $folder/purchase.json.part"), remote.calls.filter { it.startsWith("write ") })
+    }
+
+    @Test
+    fun `a replaced receipt goes again after a send that failed before it finished`() {
+        add(receipt = "old bytes")
+        purchases.send("p1q2", remote)
+        purchases.update("p1q2", quartz, ReceiptChange.Replace(Receipt("jpg") { it.writeText("new bytes") }))
+        remote.failWriteTo = "$folder/purchase.json.part"
+        assertThrows<java.io.IOException> { purchases.send("p1q2", remote) }
+        remote.failWriteTo = null
+        remote.calls.clear()
+
+        purchases.send("p1q2", remote)
+
+        // Not known to have arrived with the purchase it belongs to, so it goes again.
+        assertEquals(
+            listOf("write $folder/receipt.jpg.part", "write $folder/purchase.json.part"),
+            remote.calls.filter { it.startsWith("write ") },
+        )
+    }
 }

@@ -8,6 +8,7 @@ import com.crystallistings.domain.PurchaseForm
 import com.crystallistings.domain.PurchaseResult
 import com.crystallistings.domain.Purchases
 import com.crystallistings.domain.Receipt
+import com.crystallistings.domain.ReceiptChange
 import com.crystallistings.domain.RebuildResult
 import com.crystallistings.domain.SambaSettings
 import com.crystallistings.domain.SaveResult
@@ -121,6 +122,36 @@ class PurchaseShareTest {
         assertEquals(BigDecimal("9.00"), newPurchases.get("p1q2")!!.costPerPiece)
         assertEquals("receipt bytes", newPurchases.receiptFile(quartz)!!.readText())
         assertEquals(listOf("Quartz point"), newPurchases.summaries(newListings.madeFrom()).single().madeFrom)
+    }
+
+    @Test
+    fun `an edited purchase and its replaced receipt land in the folder it was first sent to`() {
+        quartz()
+        purchases.send("p1q2", share.files(settings()))
+
+        val edited = purchases.update(
+            "p1q2",
+            PurchaseForm(name = "Rose quartz", date = "2026-12-01", supplier = Supplier.Ebay, itemCost = "200", pieces = "30"),
+            // The same name and size as the receipt already there.
+            ReceiptChange.Replace(Receipt("png") { it.writeText("RECEIPT BYTES") }),
+        ) as PurchaseResult.Saved
+        purchases.send("p1q2", share.files(settings()))
+
+        assertEquals(
+            listOf(
+                "Purchases/2026-11-28_quartz-points_p1q2/purchase.json",
+                "Purchases/2026-11-28_quartz-points_p1q2/receipt.png",
+            ),
+            filesOnServer(),
+        )
+        val folder = "/media/Crystals/Purchases/2026-11-28_quartz-points_p1q2"
+        assertEquals("RECEIPT BYTES", samba.execInContainer("cat", "$folder/receipt.png").stdout)
+        val json = samba.execInContainer("cat", "$folder/purchase.json").stdout
+        val newPhone = Purchases(File(phone, "new-phone/Purchases"), clock)
+        ShareRebuild(Listings(File(phone, "new-phone/Crystals"), MemoryIndex(), clock), newPhone)
+            .rebuild(share.files(settings()), thumbnail = { _, _ -> })
+        assertEquals(edited.purchase, newPhone.get("p1q2"))
+        assertEquals(true, "Rose quartz" in json)
     }
 
     @Test

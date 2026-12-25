@@ -245,6 +245,20 @@ class Listings(
     }
 
     /**
+     * Gives every listing made from purchase [purchaseId] (sold ones too) its new piece [cost], after an edit to the
+     * purchase. Saved on the phone only, as a sale is. Returns how many listings it changed: none if they already cost
+     * that.
+     */
+    fun changePieceCost(purchaseId: String, cost: BigDecimal): Int {
+        val changing = index.all().filter { it.purchaseId == purchaseId && it.cost?.compareTo(cost) != 0 }
+        changing.forEach { listing ->
+            val folder = existingFolder(listing.id)
+            save(readListing(folder).copy(cost = cost), folder)
+        }
+        return changing.size
+    }
+
+    /**
      * Deletes listing [id] from the phone: its folder and its index row. A copy on the share stays there. Its piece
      * goes back to the purchase it came from, which counts the listings linked to it. Throws, deleting nothing, if it
      * sold: its sale is a record to keep, so it is undone first.

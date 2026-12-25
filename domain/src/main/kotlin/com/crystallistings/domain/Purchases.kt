@@ -20,14 +20,28 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import java.util.UUID
 
 internal const val PURCHASE_JSON = "purchase.json"
+
+/**
+ * Kept in a purchase's folder from when its receipt is replaced until it has gone to the share, so that one by the
+ * same name already there isn't taken for it.
+ */
+private const val RECEIPT_REPLACED = ".receipt-replaced"
 
 /** The folder on the share that holds a folder for each purchase. */
 internal const val PURCHASES = "Purchases"
 
 /** A receipt image to keep with a purchase: [write] writes it into the file it is given, named receipt.[extension]. */
 class Receipt(val extension: String, val write: (File) -> Unit)
+
+/** What an edit does to a purchase's receipt: keeps it, takes it away, or puts a new one in its place. */
+sealed interface ReceiptChange {
+    data object Keep : ReceiptChange
+    data object Remove : ReceiptChange
+    data class Replace(val receipt: Receipt) : ReceiptChange
+}
 
 /** What came of logging a purchase: saved, or refused with why per field. */
 sealed interface PurchaseResult {
@@ -96,6 +110,72 @@ class Purchases(
         return PurchaseResult.Saved(purchase)
     }
 
+    /**
+     * Changes purchase [id] to what [form] holds, and its receipt as [receipt] says (an old receipt no longer kept is
+     * deleted). It keeps its id, when she logged it, and its folder, named as when it was first saved (ADR 0001).
+     * Writes nothing if the form fails its checks, or leaves it fewer pieces than the [linked] listings made from it,
+     * or if a new receipt can't be copied.
+     */
+    fun update(id: String, form: PurchaseForm, receipt: ReceiptChange = ReceiptChange.Keep, linked: Int = 0): PurchaseResult {
+        val (checked, errors) = checkPurchase(form)
+        if (checked == null) return PurchaseResult.Invalid(errors)
+        if (checked.pieces < linked) {
+            return PurchaseResult.Invalid(PurchaseErrors(pieces = "${madeFromPurchase(linked)}, so it needs at least $linked pieces"))
+        }
+        val folder = folderOf(id)
+        val before = checkNotNull(readPurchase(folder))
+        val purchase = before.copy(
+            name = checked.name,
+            date = checked.date,
+            supplier = checked.supplier,
+            itemCost = checked.itemCost,
+            shipping = checked.shipping,
+            duties = checked.duties,
+            salesTax = checked.salesTax,
+            pieces = checked.pieces,
+            notes = checked.notes,
+            costPerPieceOverride = checked.costPerPieceOverride,
+            receipt = when (receipt) {
+                ReceiptChange.Keep -> before.receipt
+                ReceiptChange.Remove -> null
+                is ReceiptChange.Replace -> "receipt.${receipt.receipt.extension}"
+            },
+        )
+        if (receipt is ReceiptChange.Replace) {
+            // Copied beside the old one under a hidden name, so one that can't be copied changes nothing.
+            val name = checkNotNull(purchase.receipt)
+            val coming = File(folder, ".coming-$name")
+            try {
+                receipt.receipt.write(coming)
+                // Marks it to go to the share whole, even if one by the same name and size is there.
+                File(folder, RECEIPT_REPLACED).writeText(UUID.randomUUID().toString())
+                Files.move(
+                    coming.toPath(),
+                    File(folder, name).toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE,
+                )
+            } finally {
+                coming.delete()
+            }
+        }
+        writeJson(folder, purchase)
+        before.receipt?.takeIf { it != purchase.receipt }?.let { File(folder, it).delete() }
+        return PurchaseResult.Saved(purchase)
+    }
+
+    /** Writes [purchase]'s purchase.json in [folder] whole, or not at all. */
+    private fun writeJson(folder: File, purchase: Purchase) {
+        val temp = File(folder, ".$PURCHASE_JSON.tmp")
+        temp.writeText(PurchaseJson.encode(purchase))
+        Files.move(temp.toPath(), File(folder, PURCHASE_JSON).toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+    }
+
+    /** Purchase [id]'s folder; throws if it isn't on the phone. */
+    private fun folderOf(id: String): File =
+        purchaseFolders().firstOrNull { idOfFolder(it.name) == id && readPurchase(it) != null }
+            ?: throw FileNotFoundException("No purchase $id on the phone")
+
     /** Every purchase on the phone, newest first: by the day bought, then by when she logged it. */
     fun all(): List<Purchase> =
         purchaseFolders().mapNotNull(::readPurchase)
@@ -109,20 +189,24 @@ class Purchases(
     }
 
     /**
-     * Sends purchase [id]'s folder to Purchases/ on [remote]: its receipt (kept if already there whole), then
-     * purchase.json last, so a folder without one never finished sending. Throws if anything fails.
+     * Sends purchase [id]'s folder to Purchases/ on [remote]: its receipt (kept if already there whole, unless it was
+     * replaced since it last went), then purchase.json last, so a folder without one never finished sending. Throws if
+     * anything fails.
      */
     fun send(id: String, remote: RemoteFiles) {
-        val folder = purchaseFolders().firstOrNull { idOfFolder(it.name) == id && readPurchase(it) != null }
-            ?: throw FileNotFoundException("No purchase $id on the phone")
+        val folder = folderOf(id)
         val path = "$PURCHASES/${folder.name}"
         remote.makeFolders(path)
         val json = File(folder, PURCHASE_JSON)
-        folder.listFiles().orEmpty().filter { it.isFile && it != json }.forEach { file ->
+        val replaced = File(folder, RECEIPT_REPLACED)
+        // Read now: a receipt replaced again while this one goes must still go next time.
+        val replacedAs = replaced.takeIf { it.isFile }?.readText()
+        folder.listFiles().orEmpty().filter { it.isFile && it != json && !it.name.startsWith(".") }.forEach { file ->
             val to = "$path/${file.name}"
-            if (remote.size(to) != file.length()) remote.put(to, file.length()) { file.inputStream() }
+            if (replacedAs != null || remote.size(to) != file.length()) remote.put(to, file.length()) { file.inputStream() }
         }
         remote.put("$path/$PURCHASE_JSON", json.length()) { json.inputStream() }
+        if (replacedAs != null && replaced.isFile && replaced.readText() == replacedAs) replaced.delete()
     }
 
     /**
