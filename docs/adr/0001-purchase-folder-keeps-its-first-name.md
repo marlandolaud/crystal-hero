@@ -1,0 +1,3 @@
+# A purchase's folder keeps the name it was first saved with
+
+A bulk purchase's folder, on the phone and under `/Crystals/Purchases/` on the share, is named `<date>_<name>_<id>` when it is first saved. It keeps that name even after she edits the date or name. The id inside `purchase.json` is what identifies a purchase. The folder name only helps someone reading the share from a laptop. Renaming the folder on every edit would mean a rename on the share that could race a send still waiting, and the share code (`RemoteFiles`) can't delete files, so a failed rename could leave two folders with the same id. So a folder's name can show an older date or name than the purchase now has.
