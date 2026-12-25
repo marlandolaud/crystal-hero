@@ -7,6 +7,7 @@ import android.provider.MediaStore
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.crystallistings.domain.Purchases
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -43,6 +45,9 @@ class MoneyFlowTest {
 
     /** The purchases as a fresh start of the app would read them from the phone. */
     private fun purchasesOnPhone() = Purchases(purchasesFolder, Clock.systemDefaultZone()).all()
+
+    private fun waitForDescription(description: String) =
+        compose.waitUntil(5_000) { compose.onAllNodes(hasContentDescription(description)).fetchSemanticsNodes().isNotEmpty() }
 
     private fun waitFor(text: String): SemanticsNodeInteraction {
         compose.waitUntil(5_000) { compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
@@ -155,17 +160,18 @@ class MoneyFlowTest {
     fun theReceiptPickedIsStoredWithThePurchase() {
         openAddPurchase()
         fillQuartz()
-        val picked = File(app.cacheDir, "screenshot.png").apply { writeText("receipt image bytes") }
+        val picked = File(app.cacheDir, "screenshot.png").apply { writeBytes(receiptPng) }
 
         compose.onNodeWithText("Add receipt").performScrollTo().performClick()
         answerPicker(Uri.fromFile(picked))
-        waitFor("Receipt added").assertIsDisplayed()
+        waitForDescription("Receipt")
+        compose.onNodeWithContentDescription("Receipt").performScrollTo().assertIsDisplayed()
         save()
 
         waitFor("Quartz points, 30 pcs")
         val saved = purchasesOnPhone().single()
         val receipt = File(purchasesFolder.listFiles()!!.single(), saved.receipt!!)
-        assertEquals("receipt image bytes", receipt.readText())
+        assertArrayEquals(receiptPng, receipt.readBytes())
         assertTrue(receipt.canonicalPath.startsWith(app.filesDir.canonicalPath))
     }
 

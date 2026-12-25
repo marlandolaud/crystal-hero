@@ -1,0 +1,57 @@
+# Seeing a receipt: she logs a purchase with a receipt picked from her photos, opens it again on Money, taps the
+# receipt's thumbnail to see it full screen, and closes it back to the form.
+appId: com.crystallistings.app
+---
+- launchApp:
+    clearState: true
+# Slow emulators sometimes show a system "isn't responding" dialog for another app
+# (often the launcher) over ours. Close it if it's there; it isn't part of this app.
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Close app"
+# The receipt she picks, put among the phone's photos.
+- addMedia:
+    - "media/receipt.png"
+- tapOn: "Money and profit"
+- tapOn: "Add purchase"
+- tapOn: "Name"
+- inputText: "Quartz points"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Item cost"
+    centerElement: true
+- tapOn: "Item cost"
+- inputText: "240"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Pieces"
+    centerElement: true
+- tapOn: "Pieces"
+- inputText: "30"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Add receipt"
+    centerElement: true
+- tapOn: "Add receipt"
+# Android's photo picker: the newest photo is first.
+- tapOn:
+    text: "Photo taken on.*"
+    index: 0
+- scrollUntilVisible:
+    element: "Change receipt"
+    centerElement: true
+- assertVisible: "Receipt"
+- tapOn: "Save"
+- tapOn: "Quartz points, 30 pcs"
+- assertVisible: "Edit purchase"
+- scrollUntilVisible:
+    element: "Change receipt"
+    centerElement: true
+- tapOn: "Receipt"
+- assertVisible: "Close receipt"
+- assertNotVisible: "Change receipt"
+- tapOn: "Close receipt"
+- assertNotVisible: "Close receipt"
+- assertVisible: "Change receipt"

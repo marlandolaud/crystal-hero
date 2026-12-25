@@ -124,11 +124,16 @@ class MoneyViewModel(
         return result
     }
 
-    /** Purchase [id] to edit, with how many listings are made from it and how many of those sold; null if it's gone. */
+    /**
+     * Purchase [id] to edit, with how many listings are made from it and how many of those sold, and its receipt; null
+     * if it's gone.
+     */
     suspend fun editing(id: String): PurchaseEditing? = withContext(io) {
         purchases.get(id)?.let { purchase ->
             val made = listingsFrom(id)
-            PurchaseEditing(purchase, linked = made.size, sold = made.count { it.sale != null })
+            // A receipt it names that isn't on the phone is still one: just a file that isn't there, which can't be shown.
+            val receipt = purchases.receiptFile(purchase) ?: purchase.receipt?.let(::File)
+            PurchaseEditing(purchase, linked = made.size, sold = made.count { it.sale != null }, receipt)
         }
     }
 
@@ -176,8 +181,8 @@ sealed interface ReportState {
     data class Done(val message: String) : ReportState
 }
 
-/** A saved [purchase] opened to edit, with the [linked] listings made from it, [sold] of them sold. */
-data class PurchaseEditing(val purchase: Purchase, val linked: Int, val sold: Int)
+/** A saved [purchase] opened to edit, with the [linked] listings made from it, [sold] of them sold, and its [receipt]. */
+data class PurchaseEditing(val purchase: Purchase, val linked: Int, val sold: Int, val receipt: File? = null)
 
 /** The Money screen's totals for the [year] she picked, from the [years] she can pick. */
 data class MoneyYear(val year: Int, val years: List<Int>, val totals: MoneyTotals)

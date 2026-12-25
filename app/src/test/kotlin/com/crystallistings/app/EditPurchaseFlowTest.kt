@@ -3,6 +3,7 @@ package com.crystallistings.app
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -51,6 +52,9 @@ class EditPurchaseFlowTest {
         costPerPiece = "",
     )
 
+    private fun waitForDescription(description: String) =
+        compose.waitUntil(5_000) { compose.onAllNodes(hasContentDescription(description)).fetchSemanticsNodes().isNotEmpty() }
+
     private fun waitFor(text: String, substring: Boolean = false): SemanticsNodeInteraction {
         compose.waitUntil(5_000) {
             compose.onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().isNotEmpty()
@@ -65,7 +69,7 @@ class EditPurchaseFlowTest {
 
     /** Logs a purchase straight into the app's purchases, as if she had added it on Money. */
     private fun logPurchase(form: PurchaseForm = quartz, receipt: Boolean = false): Purchase =
-        (app.purchases.add(form, if (receipt) Receipt("jpg") { it.writeText("jpeg bytes") } else null) as PurchaseResult.Saved).purchase
+        (app.purchases.add(form, if (receipt) Receipt("png") { it.writeBytes(receiptPng) } else null) as PurchaseResult.Saved).purchase
 
     /** Runs [work] off the main thread, as Room requires, and waits for it. */
     private fun <T> offMain(work: () -> T): T {
@@ -109,7 +113,8 @@ class EditPurchaseFlowTest {
         field("Pieces").assertTextContains("30")
         field("Cost per piece").assertTextContains("9.50")
         field("Notes").assertTextContains("Order 1234")
-        compose.onNodeWithText("Receipt added").performScrollTo().assertIsDisplayed()
+        waitForDescription("Receipt")
+        compose.onNodeWithContentDescription("Receipt").performScrollTo().assertIsDisplayed()
         waitFor("Total $243.75", substring = true)
     }
 
@@ -202,5 +207,33 @@ class EditPurchaseFlowTest {
         waitFor("Item cost")
         compose.onNodeWithText("Edit purchase").assertDoesNotExist()
         compose.onNodeWithText("Remove receipt").assertDoesNotExist()
+    }
+
+    @Test
+    fun theSavedReceiptOpensFullScreenAndClosesBackToTheForm() {
+        logPurchase(receipt = true)
+        openPurchase()
+        retype("Shipping", "70")
+        waitForDescription("Receipt")
+
+        compose.onNodeWithContentDescription("Receipt").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Close receipt").assertIsDisplayed()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+
+        compose.onNodeWithContentDescription("Close receipt").assertDoesNotExist()
+        // Still scrolled down to the receipt, with what she typed.
+        compose.onNodeWithContentDescription("Receipt").assertIsDisplayed()
+        field("Shipping").assertTextContains("70")
+    }
+
+    @Test
+    fun aSavedReceiptMissingFromThePhoneSaysItCantBeShown() {
+        val purchase = logPurchase(receipt = true)
+        app.purchases.receiptFile(purchase)!!.delete()
+
+        openPurchase()
+
+        waitFor("Receipt can't be shown").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Change receipt").assertIsDisplayed()
     }
 }

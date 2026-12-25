@@ -564,7 +564,7 @@ private fun AddPurchaseRoute(viewModel: MoneyViewModel, back: String = "Back to 
     AddPurchaseScreen(
         initial = PurchaseForm(date = LocalDate.now().toString()),
         errors = errors,
-        receiptAdded = receipt != null,
+        receipt = receipt,
         problem = problem,
         onPickReceipt = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         onSave = { form ->
@@ -626,7 +626,7 @@ private fun EditPurchaseRoute(viewModel: MoneyViewModel, id: String, onDone: () 
         initial = PurchaseForm.of(shown.purchase),
         title = "Edit purchase",
         errors = errors,
-        receiptAdded = picked != null || (!removed && shown.purchase.receipt != null),
+        receipt = picked ?: shown.receipt?.takeUnless { removed }?.let(Uri::fromFile),
         problem = problem,
         piecesHint = madeFromPurchase(shown.linked),
         notice = { form -> pieceCostNotice(form, shown.purchase, shown.linked, shown.sold) },

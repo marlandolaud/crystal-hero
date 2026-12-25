@@ -15,6 +15,8 @@ import com.crystallistings.domain.moneyTotals
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -76,6 +78,34 @@ class EditPurchaseViewModelTest {
         val purchase = saved()
 
         assertEquals(PurchaseEditing(purchase, linked = 2, sold = 1), money().editing(purchase.id))
+    }
+
+    @Test
+    fun editingAPurchaseOpensItWithItsReceiptToShow() = runBlocking {
+        val purchase = saved(receipt = "receipt bytes")
+
+        val receipt = money().editing(purchase.id)?.receipt
+
+        assertEquals("receipt bytes", receipt?.readText())
+    }
+
+    @Test
+    fun aReceiptMissingFromThePhoneIsStillOneToShow() = runBlocking {
+        val purchase = saved(receipt = "receipt bytes")
+        purchases.receiptFile(purchase)!!.delete()
+
+        val receipt = money().editing(purchase.id)?.receipt
+
+        // The form shows it can't be shown, rather than that there is none.
+        assertNotNull(receipt)
+        assertFalse(receipt!!.exists())
+    }
+
+    @Test
+    fun aPurchaseWithoutAReceiptHasNoneToShow() = runBlocking {
+        val purchase = saved()
+
+        assertNull(money().editing(purchase.id)?.receipt)
     }
 
     @Test
