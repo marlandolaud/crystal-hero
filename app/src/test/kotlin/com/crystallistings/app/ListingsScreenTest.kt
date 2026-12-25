@@ -120,7 +120,24 @@ class ListingsScreenTest {
         compose.onNode(hasText("On share") and isSelectable()).assertIsNotSelected().performClick()
         compose.onNode(hasText("All") and isSelectable()).performClick()
 
-        assertEquals(listOf(Search("rose", StatusFilter.OnShare), Search("rose", StatusFilter.All)), searches)
+        assertEquals(listOf(Search("rose", setOf(StatusFilter.OnPhone, StatusFilter.OnShare)), Search("rose", StatusFilter.All)), searches)
+    }
+
+    @Test
+    fun twoChipsShowAsPickedAtOnceAndATapTurnsOneOff() {
+        val searches = mutableListOf<Search>()
+        compose.setContent {
+            val both = Search("rose", setOf(StatusFilter.OnPhone, StatusFilter.Sold))
+            ListingsScreen(showing, onNewListing = {}, search = both, onSearch = { searches += it })
+        }
+
+        compose.onNode(hasText("On phone") and isSelectable()).assertIsSelected()
+        compose.onNode(hasText("Sold") and isSelectable()).assertIsSelected()
+        compose.onNode(hasText("All") and isSelectable()).assertIsNotSelected()
+        compose.onNode(hasText("On share") and isSelectable()).assertIsNotSelected()
+        compose.onNode(hasText("Sold") and isSelectable()).performClick()
+
+        assertEquals(listOf(Search("rose", StatusFilter.OnPhone)), searches)
     }
 
     @Test

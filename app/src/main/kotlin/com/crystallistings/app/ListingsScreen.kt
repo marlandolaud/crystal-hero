@@ -142,10 +142,10 @@ private fun SearchControls(search: Search, onSearch: (Search) -> Unit) {
     )
     Row(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         StatusFilter.entries.forEach { filter ->
-            val chosen = filter == search.filter
+            val chosen = search.isPicked(filter)
             FilterChip(
                 selected = chosen,
-                onClick = { onSearch(search.copy(filter = filter)) },
+                onClick = { onSearch(search.toggle(filter)) },
                 label = { Text(filter.label, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium) },
                 modifier = Modifier.height(36.dp),
                 shape = RoundedCornerShape(18.dp),

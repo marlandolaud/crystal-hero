@@ -31,7 +31,7 @@ sealed interface ListingsView {
 fun listingsView(listings: List<ListingSummary>, search: Search = Search()): ListingsView {
     if (listings.isNotEmpty()) return ListingsView.Showing(listings)
     val text = search.text.trim()
-    val where = search.filter.where
+    val where = search.where
     // Searching for nothing shows every listing, so none found means there are none yet.
     if (text.isEmpty() && where == null) return ListingsView.Empty
     val message = listOfNotNull("No listings", where, if (text.isEmpty()) null else "match “$text”").joinToString(" ")

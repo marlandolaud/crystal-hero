@@ -196,7 +196,7 @@ class Listings(
     /** The listings [search] finds (every listing by default), newest first, as the Listings screen shows them. */
     fun summaries(search: Search = Search()): List<ListingSummary> {
         val folders = listingFolders().associateBy { idOfFolder(it.name) }
-        return index.search(search.text).filter(search.filter::keeps).sortedByDescending { it.createdAt }.map { listing ->
+        return index.search(search.text).filter(search::keeps).sortedByDescending { it.createdAt }.map { listing ->
             val date = shortDate.format(listing.createdAt.atZone(clock.zone))
             ListingSummary(
                 title = listing.title,

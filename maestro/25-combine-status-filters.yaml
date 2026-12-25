@@ -1,0 +1,65 @@
+# Combine status filters: On phone and Sold picked together show the draft and the sold listing at once.
+# Turning Sold off again leaves only the draft, and All turns the chips off.
+appId: com.crystallistings.app
+---
+- launchApp:
+    clearState: true
+# Slow emulators sometimes show a system "isn't responding" dialog for another app
+# (often the launcher) over ours. Close it if it's there; it isn't part of this app.
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Close app"
+# A sold listing.
+- tapOn: "New listing"
+- tapOn: "Title"
+- inputText: "Quartz necklace"
+- hideKeyboard
+- tapOn: "Price"
+- inputText: "24"
+- hideKeyboard
+- tapOn: "Save"
+- tapOn: "Quartz necklace"
+- scrollUntilVisible:
+    element: "Mark as sold"
+    centerElement: true
+- tapOn: "Mark as sold"
+- tapOn: "Save"
+- scrollUntilVisible:
+    element: "Sold .* on Depop"
+    centerElement: true
+- scrollUntilVisible:
+    element: "Back"
+    direction: UP
+- tapOn: "Back"
+# A draft, still on the phone.
+- tapOn: "New listing"
+- tapOn: "Title"
+- inputText: "Amethyst ring"
+- hideKeyboard
+- tapOn: "Save"
+- assertVisible: "Amethyst ring"
+# On phone alone keeps only the draft.
+- tapOn:
+    text: "On phone"
+    index: 0
+- assertVisible: "Amethyst ring"
+- assertNotVisible: "Quartz necklace"
+# Sold as well shows both together. (Maestro cannot see which chip is picked: the state is on the chip, not
+# its label. The Compose tests check that.)
+- tapOn:
+    text: "Sold"
+    index: 0
+- assertVisible: "Amethyst ring"
+- assertVisible: "Quartz necklace"
+# Turning On phone off leaves Sold alone.
+- tapOn:
+    text: "On phone"
+    index: 0
+- assertVisible: "Quartz necklace"
+- assertNotVisible: "Amethyst ring"
+# All turns the chips off again.
+- tapOn: "All"
+- assertVisible: "Amethyst ring"
+- assertVisible: "Quartz necklace"

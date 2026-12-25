@@ -2,6 +2,7 @@ package com.crystallistings.app
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -27,13 +28,13 @@ class SearchFlowTest {
 
     private val filesDir = ApplicationProvider.getApplicationContext<Context>().filesDir
 
-    private fun listing(id: String, title: String, description: String, day: Int, status: String) {
+    private fun listing(id: String, title: String, description: String, day: Int, status: String, sale: String? = null) {
         val slug = title.lowercase().replace(' ', '-')
         val folder = File(filesDir, "Crystals/2026/2026-12-${"%02d".format(day)}_${slug}_$id").apply { mkdirs() }
         File(folder, "listing.json").writeText(
             """
             {"id": "$id", "title": "$title", "description": "$description", "price": null,
-             "createdAt": "2026-12-${"%02d".format(day)}T12:00:00Z", "photos": [], "status": "$status"}
+             "createdAt": "2026-12-${"%02d".format(day)}T12:00:00Z", "photos": [], "status": "$status"${sale?.let { ", \"sale\": $it" }.orEmpty()}}
             """.trimIndent(),
         )
     }
@@ -88,5 +89,25 @@ class SearchFlowTest {
 
         searchBar().performTextReplacement("")
         waitUntilShown("Quartz necklace", "Citrine point", "Silver pendant")
+    }
+
+    @Test
+    fun onPhoneAndSoldTogetherShowTheDraftsAndTheSoldListings() {
+        val sale = """{"date":"2026-12-19","platform":"depop","price":24.00,"shippingCharged":0,"fees":0,"shippingPaid":0}"""
+        listing("a1b2", "Quartz necklace", "", day = 20, status = "draft")
+        listing("c3d4", "Citrine point", "", day = 11, status = "uploaded")
+        listing("e5f6", "Silver pendant", "", day = 5, status = "uploaded", sale = sale)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitUntilShown("Quartz necklace", "Citrine point", "Silver pendant")
+
+            chip("On phone").performClick()
+            chip("Sold").performClick()
+
+            waitUntilGone("Citrine point")
+            compose.onNodeWithText("Quartz necklace").assertIsDisplayed()
+            compose.onNodeWithText("Silver pendant").assertIsDisplayed()
+            chip("On phone").assertIsSelected()
+            chip("Sold").assertIsSelected()
+        }
     }
 }
