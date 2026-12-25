@@ -35,13 +35,17 @@ sealed interface PurchaseResult {
     data class Invalid(val errors: PurchaseErrors) : PurchaseResult
 }
 
-/** One row of the Money screen's Bulk purchases list, with the titles of the listings made from it ([madeFrom]). */
+/**
+ * One row of the Money screen's Bulk purchases list, with the titles of the listings made from it ([madeFrom]) and
+ * her [notes] (empty if she wrote none).
+ */
 data class PurchaseSummary(
     val id: String,
     val title: String,
     val meta: String,
     val total: String,
     val madeFrom: List<String> = emptyList(),
+    val notes: String = "",
 )
 
 /** One purchase in the listing screen's From bulk purchase dropdown: its [label], and what one piece [cost]. */
@@ -157,6 +161,7 @@ class Purchases(
                     "${piecesLeft(purchase, made)} left",
                 total = dollars(purchase.total),
                 madeFrom = made,
+                notes = purchase.notes,
             )
         }
 

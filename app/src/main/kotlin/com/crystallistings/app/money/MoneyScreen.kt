@@ -296,18 +296,19 @@ private fun PurchaseRow(purchase: PurchaseSummary) {
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(purchase.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Text(purchase.meta, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (purchase.madeFrom.isNotEmpty()) {
-                Text(
-                    "Listed: ${purchase.madeFrom.joinToString(", ")}",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            SecondaryLine(purchase.meta)
+            if (purchase.madeFrom.isNotEmpty()) SecondaryLine("Listed: ${purchase.madeFrom.joinToString(", ")}")
+            // In full, over as many lines as it takes, with her line breaks.
+            if (purchase.notes.isNotBlank()) SecondaryLine(purchase.notes)
         }
         Text(purchase.total, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
+
+/** A small grey line under a purchase's title. */
+@Composable
+private fun SecondaryLine(text: String) =
+    Text(text, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /** The receipt drawn in docs/mockups' Money screen. */
 private val ReceiptIcon: ImageVector by lazy {

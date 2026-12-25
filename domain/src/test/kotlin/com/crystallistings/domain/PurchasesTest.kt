@@ -183,12 +183,14 @@ class PurchasesTest {
                     title = "Quartz points, 30 pcs",
                     meta = "Alibaba · Nov 28 · $8.00 each · 30 left",
                     total = "$240.00",
+                    notes = "Order 1234",
                 ),
                 PurchaseSummary(
                     id = "r3s4",
                     title = "1 pc",
                     meta = "eBay · Oct 14, 2025 · $77.50 each · 1 left",
                     total = "$77.50",
+                    notes = "Order 1234",
                 ),
             ),
             purchases().summaries(),
@@ -200,5 +202,13 @@ class PurchasesTest {
         purchases().add(quartz.copy(costPerPiece = "12"))
 
         assertEquals("Alibaba · Nov 28 · $12.00 each · 30 left", purchases().summaries().single().meta)
+    }
+
+    @Test
+    fun `the Money list carries each purchase's notes, line breaks kept, and blank notes come through empty`() {
+        purchases().add(quartz.copy(notes = "  Order 1234\nTwo were chipped  "))
+        purchases().add(quartz.copy(date = "2026-11-01", notes = "   "))
+
+        assertEquals(listOf("Order 1234\nTwo were chipped", ""), purchases().summaries().map { it.notes })
     }
 }

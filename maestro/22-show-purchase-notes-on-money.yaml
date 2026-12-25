@@ -1,0 +1,42 @@
+# A purchase's notes show on Money: she adds a purchase with notes, and they are listed under it. One line only:
+# Maestro can't type a line break reliably, so notes over several lines are covered by MoneyScreenNotesTest.
+appId: com.crystallistings.app
+---
+- launchApp:
+    clearState: true
+# Slow emulators sometimes show a system "isn't responding" dialog for another app
+# (often the launcher) over ours. Close it if it's there; it isn't part of this app.
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Close app"
+- tapOn: "Money and profit"
+- tapOn: "Add purchase"
+- scrollUntilVisible:
+    element: "Name"
+    centerElement: true
+- tapOn: "Name"
+- inputText: "Quartz points"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Item cost"
+    centerElement: true
+- tapOn: "Item cost"
+- inputText: "180"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Pieces"
+    centerElement: true
+- tapOn: "Pieces"
+- inputText: "30"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Notes"
+    centerElement: true
+- tapOn: "Notes"
+- inputText: "Order 1234 from the Brazil seller"
+- hideKeyboard
+- tapOn: "Save"
+- assertVisible: "Quartz points, 30 pcs"
+- assertVisible: "Order 1234 from the Brazil seller"
