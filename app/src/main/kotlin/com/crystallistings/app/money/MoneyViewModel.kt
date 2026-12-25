@@ -53,6 +53,19 @@ class MoneyViewModel(
     /** The Money screen's purchases, newest first; null until they have been read. */
     val summaries: StateFlow<List<PurchaseSummary>?> = _summaries
 
+    private val _search = MutableStateFlow("")
+
+    /**
+     * What she typed in the search box over the purchases. Kept here, with Money's place in the back stack, so it is
+     * still there when she comes back from Edit or Add purchase.
+     */
+    val search: StateFlow<String> = _search
+
+    /** She typed [text] in the search box, or cleared it. */
+    fun search(text: String) {
+        _search.value = text
+    }
+
     private val _year = MutableStateFlow<MoneyYear?>(null)
 
     /** The totals for the year she picked (the newest, to start with); null until read, or with no years. */

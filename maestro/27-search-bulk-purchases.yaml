@@ -1,0 +1,93 @@
+# Searching bulk purchases: she logs two purchases on Money, searches for a word from one's notes, sees only that one,
+# and tapping it opens Edit purchase for it.
+appId: com.crystallistings.app
+---
+- launchApp:
+    clearState: true
+# Slow emulators sometimes show a system "isn't responding" dialog for another app
+# (often the launcher) over ours. Close it if it's there; it isn't part of this app.
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Close app"
+- tapOn: "Money and profit"
+# The first purchase: quartz, its notes naming the Brazil seller.
+- tapOn: "Add purchase"
+- scrollUntilVisible:
+    element: "Name"
+    centerElement: true
+- tapOn: "Name"
+- inputText: "Quartz points"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Item cost"
+    centerElement: true
+- tapOn: "Item cost"
+- inputText: "240"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Pieces"
+    centerElement: true
+- tapOn: "Pieces"
+- inputText: "30"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Notes"
+    centerElement: true
+- tapOn: "Notes"
+- inputText: "Order 1234 from the Brazil seller"
+- hideKeyboard
+- tapOn: "Save"
+- assertVisible: "Quartz points, 30 pcs"
+# The second: amethyst, from somewhere else.
+- tapOn: "Add purchase"
+- scrollUntilVisible:
+    element: "Name"
+    centerElement: true
+- tapOn: "Name"
+- inputText: "Amethyst clusters"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Item cost"
+    centerElement: true
+- tapOn: "Item cost"
+- inputText: "100"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Pieces"
+    centerElement: true
+- tapOn: "Pieces"
+- inputText: "10"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Notes"
+    centerElement: true
+- tapOn: "Notes"
+- inputText: "Uruguay seller"
+- hideKeyboard
+- tapOn: "Save"
+- assertVisible: "Amethyst clusters, 10 pcs"
+# Search by a word from the quartz purchase's notes.
+- scrollUntilVisible:
+    element: "Search purchases"
+    centerElement: true
+- tapOn: "Search purchases"
+- inputText: "braz"
+- hideKeyboard
+- assertVisible: "Quartz points, 30 pcs"
+- assertNotVisible: "Amethyst clusters, 10 pcs"
+- tapOn: "Quartz points, 30 pcs"
+- assertVisible: "Edit purchase"
+- scrollUntilVisible:
+    element: "Notes"
+    centerElement: true
+- assertVisible: "Order 1234 from the Brazil seller"
+- scrollUntilVisible:
+    element: "Back to money"
+    direction: UP
+- tapOn: "Back to money"
+# Back on Money, the search is still there.
+- assertVisible: "braz"
+- assertVisible: "Quartz points, 30 pcs"
+- assertNotVisible: "Amethyst clusters, 10 pcs"

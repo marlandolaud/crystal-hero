@@ -112,6 +112,7 @@ fun CrystalApp(viewModel: ListingsViewModel) {
             val purchases by money.summaries.collectAsState()
             val year by money.year.collectAsState()
             val report by money.report.collectAsState()
+            val search by money.search.collectAsState()
             val context = LocalContext.current
             val scope = rememberCoroutineScope()
             MoneyScreen(
@@ -129,6 +130,8 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                 },
                 report = report,
                 onOpenPurchase = { id -> nav.navigate("money/purchase/$id") },
+                search = search,
+                onSearch = money::search,
             )
         }
         composable(EDIT_PURCHASE) { entry ->

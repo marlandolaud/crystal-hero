@@ -50,8 +50,8 @@ sealed interface PurchaseResult {
 }
 
 /**
- * One row of the Money screen's Bulk purchases list, with the titles of the listings made from it ([madeFrom]) and
- * her [notes] (empty if she wrote none).
+ * One row of the Money screen's Bulk purchases list, with the titles of the listings made from it ([madeFrom]),
+ * her [notes] (empty if she wrote none), and who she bought it from ([supplier], as [meta] starts with it).
  */
 data class PurchaseSummary(
     val id: String,
@@ -60,7 +60,13 @@ data class PurchaseSummary(
     val total: String,
     val madeFrom: List<String> = emptyList(),
     val notes: String = "",
-)
+    val supplier: String = "",
+) {
+    /** The words search looks in, worked out once: those of its title, supplier, notes and [madeFrom]. */
+    internal val searchedWords: List<String> by lazy {
+        (listOf(title, supplier, notes) + madeFrom).flatMap(::searchWords)
+    }
+}
 
 /** One purchase in the listing screen's From bulk purchase dropdown: its [label], and what one piece [cost]. */
 data class PurchaseChoice(val id: String, val label: String, val cost: String)
@@ -246,6 +252,7 @@ class Purchases(
                 total = dollars(purchase.total),
                 madeFrom = made,
                 notes = purchase.notes,
+                supplier = purchase.supplier.label,
             )
         }
 

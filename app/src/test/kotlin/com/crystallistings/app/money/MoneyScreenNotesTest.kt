@@ -1,6 +1,7 @@
 package com.crystallistings.app.money
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -50,7 +51,7 @@ class MoneyScreenNotesTest {
     fun aPurchaseWithoutNotesShowsNoNotesLine() {
         show(quartz.copy(notes = ""))
 
-        assertEquals(0, compose.onAllNodes(hasText("")).fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodes(hasText("") and !hasSetTextAction()).fetchSemanticsNodes().size)
         compose.onNodeWithText("Listed: Clear quartz point").assertExists()
     }
 }

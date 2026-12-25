@@ -184,6 +184,7 @@ class PurchasesTest {
                     meta = "Alibaba · Nov 28 · $8.00 each · 30 left",
                     total = "$240.00",
                     notes = "Order 1234",
+                    supplier = "Alibaba",
                 ),
                 PurchaseSummary(
                     id = "r3s4",
@@ -191,6 +192,7 @@ class PurchasesTest {
                     meta = "eBay · Oct 14, 2025 · $77.50 each · 1 left",
                     total = "$77.50",
                     notes = "Order 1234",
+                    supplier = "eBay",
                 ),
             ),
             purchases().summaries(),

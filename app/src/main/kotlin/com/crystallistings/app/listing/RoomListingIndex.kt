@@ -16,9 +16,9 @@ import com.crystallistings.domain.ListingIndex
 import com.crystallistings.domain.ListingStatus
 import com.crystallistings.domain.Platform
 import com.crystallistings.domain.Sale
+import com.crystallistings.domain.searchWords
 import java.time.LocalDate
 import java.time.Instant
-import java.util.Locale
 
 /** One row of the index: a copy of a listing's listing.json. */
 @Entity(tableName = "listings")
@@ -89,7 +89,7 @@ class RoomListingIndex(private val dao: ListingDao) : ListingIndex {
     override fun all(): List<Listing> = dao.all().map { it.toListing() }
 
     override fun search(text: String): List<Listing> {
-        val words = text.lowercase(Locale.ROOT).split(notWordCharacters).filter { it.isNotEmpty() }
+        val words = searchWords(text)
         if (words.isEmpty()) return all()
         // Each word as a prefix (quar* finds quartz while she types), all of them needed. Only letters and
         // digits get this far, so nothing she types is taken as FTS syntax; lowercase, so not as OR, AND, NOT.
@@ -100,8 +100,6 @@ class RoomListingIndex(private val dao: ListingDao) : ListingIndex {
 
     override fun remove(id: String) = dao.remove(id)
 }
-
-private val notWordCharacters = Regex("[^\\p{L}\\p{N}]+")
 
 private fun Listing.toRow() = ListingRow(
     id = id,

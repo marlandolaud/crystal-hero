@@ -15,12 +15,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -29,6 +33,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,16 +54,20 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.crystallistings.domain.MoneyTotals
 import com.crystallistings.domain.PurchaseSummary
+import com.crystallistings.domain.matching
+import com.crystallistings.domain.noPurchasesMatch
 
 // Colours from docs/mockups.
 private val ChipFill = Color(0xFFEEE9FA)
@@ -69,7 +79,8 @@ private val ProfitGreen = Color(0xFF1F7A4D)
 /**
  * Money: the totals for the [year] she picked (null while they are read), with a year picker ([onPickYear]); then her
  * bulk purchases, newest first ([purchases]; null while they are read), each with the listings made from it, with Add
- * purchase; and last Year-end report ([onYearEndReport]) for the year picked, saying how the last one went ([report]).
+ * purchase and a search box ([search], [onSearch]) that narrows them; and last Year-end report ([onYearEndReport]) for
+ * the year picked, saying how the last one went ([report]).
  */
 @Composable
 fun MoneyScreen(
@@ -82,6 +93,10 @@ fun MoneyScreen(
     report: ReportState = ReportState.None,
     /** Opens a purchase, by its id, to edit it. */
     onOpenPurchase: (String) -> Unit = {},
+    /** What she typed in the search box over the purchases. */
+    search: String = "",
+    /** She typed in the search box, or cleared it. */
+    onSearch: (String) -> Unit = {},
 ) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(
@@ -127,12 +142,56 @@ fun MoneyScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 12.dp),
                     )
-                    else -> PurchaseList(purchases, onOpenPurchase)
+                    else -> {
+                        SearchBox(search, onSearch)
+                        val found = remember(purchases, search) { purchases.matching(search) }
+                        if (found.isEmpty()) {
+                            Text(
+                                noPurchasesMatch(search),
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 12.dp),
+                            )
+                        } else {
+                            PurchaseList(found, onOpenPurchase)
+                        }
+                    }
                 }
                 if (year != null && onYearEndReport != null) YearEndReport(onYearEndReport, report)
             }
         }
     }
+}
+
+/** The box that narrows the Bulk purchases list, as the Listings search bar looks, with ✕ to empty it. */
+@Composable
+private fun SearchBox(search: String, onSearch: (String) -> Unit) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    OutlinedTextField(
+        value = search,
+        onValueChange = onSearch,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = "Search purchases" },
+        placeholder = { Text("Search purchases") },
+        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+        trailingIcon = if (search.isEmpty()) null else {
+            {
+                IconButton(onClick = { onSearch("") }) {
+                    Icon(Icons.Filled.Close, contentDescription = "Clear search")
+                }
+            }
+        },
+        singleLine = true,
+        shape = RoundedCornerShape(14.dp),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+        colors = OutlinedTextFieldDefaults.colors(
+            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+            focusedContainerColor = MaterialTheme.colorScheme.surface,
+            unfocusedBorderColor = ChipBorder,
+        ),
+    )
 }
 
 /** The Year-end report button, off while one is being made, and what came of the last one. */
