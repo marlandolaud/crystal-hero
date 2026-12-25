@@ -114,9 +114,12 @@ class ListingsViewModel(
         return withContext(io) { queue.send(id, total) }
     }
 
-    /** From bulk purchase's choices: her purchases, newest first, each with how many pieces are left. */
-    suspend fun purchaseChoices(): List<PurchaseChoice> =
-        withContext(io) { purchases?.choices(listings.madeFrom()).orEmpty() }
+    /**
+     * From bulk purchase's choices: her purchases with pieces left, newest first, each with how many are left; and
+     * [linkedTo], the purchase the open listing is made from, even with none left.
+     */
+    suspend fun purchaseChoices(linkedTo: String?): List<PurchaseChoice> =
+        withContext(io) { purchases?.choices(listings.madeFrom(), linkedTo = linkedTo).orEmpty() }
 
     suspend fun load(id: String): Listing? = withContext(io) { listings.get(id) }
 

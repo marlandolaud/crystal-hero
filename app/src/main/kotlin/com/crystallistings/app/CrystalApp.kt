@@ -396,7 +396,7 @@ private fun ListingFormRoute(
     // the saved state, so it doesn't undo a later pick when the screen is rebuilt).
     LaunchedEffect(logged) {
         withContext(Dispatchers.Main.immediate) {
-            purchases = viewModel.purchaseChoices()
+            purchases = viewModel.purchaseChoices(linkedTo = initial.purchaseId)
             if (logged != null) {
                 newPurchase = logged
                 handle[NEW_PURCHASE] = null

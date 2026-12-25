@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -162,6 +163,48 @@ class LinkPurchaseFlowTest {
         // Only what she typed: the piece cost it had isn't carried over as a typed cost.
         assertTrue(listingJson(), Regex("\"cost\": 5\\s*[,}]").containsMatchIn(listingJson()))
         assertTrue(listingJson(), !listingJson().contains("\"purchase\""))
+    }
+
+    private fun assertNotOffered(label: String) = assertTrue(
+        "$label is offered",
+        compose.onAllNodes(hasText(label, substring = true)).fetchSemanticsNodes().isEmpty(),
+    )
+
+    @Test
+    fun aUsedUpPurchaseIsNotOfferedToANewListingButStaysOnTheListingMadeFromIt() {
+        logPurchase(quartz.copy(pieces = "1"))
+        logPurchase(PurchaseForm(date = "2026-10-14", supplier = Supplier.Ebay, itemCost = "77.50", pieces = "5"))
+        newListing("Quartz necklace")
+        pick("Quartz points, 1 pc")
+        save()
+
+        newListing("Quartz pendant")
+        waitFor("From bulk purchase").performScrollTo().performClick()
+        // The purchase with pieces left shows the choices have loaded.
+        waitFor("5 pcs · eBay", substring = true).assertIsDisplayed()
+        assertNotOffered("Quartz points, 1 pc")
+        compose.onAllNodes(hasText("Not from a bulk purchase", substring = true)).onLast().performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
+
+        waitFor("Quartz necklace").performClick()
+        waitFor("Quartz points, 1 pc · Alibaba · Nov 28 (0 left)", substring = true).assertIsDisplayed()
+        waitFor("$240.00").assertIsDisplayed()
+    }
+
+    @Test
+    fun unlinkingTheListingMadeFromAUsedUpPurchaseOffersItAgain() {
+        logPurchase(quartz.copy(pieces = "1"))
+        newListing("Quartz necklace")
+        pick("Quartz points, 1 pc")
+        save()
+        waitFor("Quartz necklace").performClick()
+        pick("Not from a bulk purchase")
+        save()
+
+        newListing("Quartz pendant")
+        pick("Quartz points, 1 pc · Alibaba · Nov 28 (1 left)")
+
+        waitFor("$240.00").assertIsDisplayed()
     }
 
     @Test

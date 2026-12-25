@@ -249,10 +249,15 @@ class Purchases(
             )
         }
 
-    /** The listing screen's From bulk purchase choices, newest first, counting [madeFrom] as [summaries] does. */
-    fun choices(madeFrom: Map<String, List<String>> = emptyMap()): List<PurchaseChoice> =
-        all().map { purchase ->
+    /**
+     * The listing screen's From bulk purchase choices, newest first, counting [madeFrom] as [summaries] does. A
+     * purchase used up (no pieces left) isn't offered, unless it is [linkedTo]: the one the open listing is made from.
+     */
+    fun choices(madeFrom: Map<String, List<String>> = emptyMap(), linkedTo: String? = null): List<PurchaseChoice> =
+        all().mapNotNull { purchase ->
             val left = piecesLeft(purchase, madeFrom[purchase.id].orEmpty())
+            val usedUp = left == 0
+            if (usedUp && purchase.id != linkedTo) return@mapNotNull null
             PurchaseChoice(
                 id = purchase.id,
                 label = "${purchase.title} · ${purchase.supplier.label} · ${dateOf(purchase)} ($left left)",
