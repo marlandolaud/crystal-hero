@@ -13,6 +13,7 @@ import com.crystallistings.app.editor.writeEdit
 import com.crystallistings.app.editor.writeThumbnail
 import com.crystallistings.domain.CropEdit
 import com.crystallistings.domain.editorTitle
+import com.crystallistings.domain.Gallery
 import com.crystallistings.domain.Listing
 import com.crystallistings.domain.ListingForm
 import com.crystallistings.domain.Listings
@@ -37,6 +38,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -57,11 +59,14 @@ class ListingsViewModel(
     private val shareFiles: () -> RemoteFiles? = { null },
     /** Her bulk purchases, for From bulk purchase; none, and there is nothing to pick. */
     private val purchases: Purchases? = null,
+    /** The phone's gallery, to copy listings' files into; none, and nothing can be. */
+    private val gallery: Gallery? = null,
 ) : ViewModel() {
     private val download = ShareDownload(listings)
     private val photoChanges = Mutex()
     private val _view = MutableStateFlow<ListingsView?>(null)
     private val _sending = MutableStateFlow(emptyMap<String, Sending>())
+    private val _toGallery = MutableStateFlow(emptyMap<String, ToGallery>())
     private val refreshes = Mutex()
 
     /** Listings queued or being sent to the share, by id. */
@@ -133,8 +138,9 @@ class ListingsViewModel(
     suspend fun previewFiles(id: String): List<File> = withContext(io) { listings.previewFiles(id) }
 
     /**
-     * Removes listing [id]'s full-size files from the phone, keeping thumbnails; only once it is on the share.
-     * Returns whether they are gone; if not, they are all still there.
+     * Removes listing [id]'s full-size files from the phone, keeping thumbnails; only once it is on the share. Then
+     * its copies in the gallery go too. Returns whether the full-size files are gone; if not, they are all still
+     * there, copies too. Copies that couldn't be deleted are still [inGallery].
      */
     suspend fun removeFromPhone(id: String): Boolean {
         val removed = try {
@@ -146,9 +152,51 @@ class ListingsViewModel(
             Log.w(TAG, "Couldn't remove listing $id from the phone", e)
             false
         }
-        if (removed) refresh()
+        if (removed) {
+            removeFromGallery(id)
+            refresh()
+        }
         return removed
     }
+
+    /** Whether any of listing [id]'s copies are in the phone's gallery now. */
+    suspend fun inGallery(id: String): Boolean = orNull("look for listing $id in the gallery") { gallery?.has(id) } ?: false
+
+    /** How far each listing's copy to the gallery has got, by listing id; none for a listing with nothing to say. */
+    val toGallery: StateFlow<Map<String, ToGallery>> = _toGallery
+
+    /**
+     * Copies listing [id]'s photos and videos into a gallery folder of its own, first bringing back from the share any
+     * that have left the phone; all of them, or none. Carries on if she leaves the listing: [toGallery] says how it is
+     * going. Does nothing while a copy of it is already on its way.
+     */
+    fun copyToGallery(id: String) {
+        if (_toGallery.value[id].let { it is ToGallery.Downloading || it is ToGallery.Copying }) return
+        fun now(step: ToGallery) = _toGallery.update { it + (id to step) }
+        now(ToGallery.Copying)
+        viewModelScope.launch {
+            if (!allOnPhone(id)) {
+                now(ToGallery.Downloading(0, 0))
+                val why = bringBack(id) { done, total -> now(ToGallery.Downloading(done, total)) }
+                if (why != null) {
+                    now(ToGallery.NotDownloaded(why))
+                    return@launch
+                }
+                now(ToGallery.Copying)
+            }
+            val copied = orNull("copy listing $id to the gallery") {
+                checkNotNull(gallery) { "No gallery" }.copy(id, listings.galleryFolder(id), listings.photoFiles(id))
+            } != null
+            now(ToGallery.Finished(copied))
+        }
+    }
+
+    /** She has been told how listing [id]'s copy to the gallery ended. */
+    fun toldOfCopy(id: String) = _toGallery.update { it - id }
+
+    /** Deletes listing [id]'s copies from the gallery, if it has any. Returns whether none are left. */
+    suspend fun removeFromGallery(id: String): Boolean =
+        orNull("remove listing $id from the gallery") { gallery?.remove(id) ?: Unit } != null
 
     /**
      * Brings back from the share any of listing [id]'s full-size files that have left the phone; [onProgress] hears
@@ -210,9 +258,12 @@ class ListingsViewModel(
         null
     }
 
-    /** Deletes listing [id] from the phone, folder and all. Returns whether it is gone; if not, it is all still there. */
+    /**
+     * Deletes listing [id] from the phone, folder and all, and its copies from the gallery. The copies go first:
+     * without the listing nothing in the app could remove them. Returns whether it is gone; if not, it is still there.
+     */
     suspend fun delete(id: String): Boolean {
-        val deleted = orNull("delete listing $id") { listings.delete(id) } != null
+        val deleted = removeFromGallery(id) && orNull("delete listing $id") { listings.delete(id) } != null
         if (deleted) refresh()
         return deleted
     }

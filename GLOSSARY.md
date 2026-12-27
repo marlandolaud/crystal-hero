@@ -23,3 +23,7 @@ _Avoid_: Remaining stock, unsold pieces
 **Used up**:
 A bulk purchase with no pieces left.
 _Avoid_: Sold out, all sold
+
+**Gallery copies**:
+A listing's photos and videos copied into a folder of their own in the phone's gallery, so other apps' photo pickers can see them. A snapshot: they don't follow later changes to the listing.
+_Avoid_: Exported photos, shared photos

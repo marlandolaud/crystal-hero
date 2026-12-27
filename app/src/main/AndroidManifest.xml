@@ -2,11 +2,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- The in-app camera. Photos and videos are saved in app-private storage, so no storage permission is needed. -->
+    <!-- The in-app camera. Photos and videos are saved in app-private storage, so they need no storage permission. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Sound for videos. Refused, videos are recorded without it. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <!-- Copying a listing's photos to the gallery. Android 10 and later need no permission for that. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <!-- The home Samba share, reached over the network. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
@@ -24,7 +26,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- Hands a listing's photos and videos to the app she shares them with, read-only, as they are. -->
+        <!-- Hands a year-end report's files to the app she shares them with, read-only, as they are. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

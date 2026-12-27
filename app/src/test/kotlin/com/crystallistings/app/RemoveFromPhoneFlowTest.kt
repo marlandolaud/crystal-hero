@@ -120,7 +120,7 @@ class RemoveFromPhoneFlowTest {
     }
 
     @Test
-    fun onceItsFilesHaveLeftThePhoneShareStaysOnToBringThemBack() {
+    fun onceItsFilesHaveLeftThePhoneCopyToGalleryStaysOnToBringThemBack() {
         app.settings.removeAfterUpload = true
         ActivityScenario.launch(MainActivity::class.java).use {
             sendAndUpload()
@@ -128,7 +128,7 @@ class RemoveFromPhoneFlowTest {
 
             waitFor("Quartz necklace").performClick()
 
-            waitFor("Share photos").performScrollTo().assertIsEnabled()
+            waitFor("Copy images to gallery").performScrollTo().assertIsEnabled()
             assertFalse(shown("Its photos are on the share, not this phone"))
         }
     }

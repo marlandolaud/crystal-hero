@@ -1,12 +1,8 @@
 package com.crystallistings.app
 
-import android.app.Activity
-import android.app.Instrumentation
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.net.Uri
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -14,8 +10,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
-import androidx.test.espresso.intent.Intents
-import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.WorkManager
 import com.crystallistings.app.editor.writeThumbnail
@@ -36,8 +30,8 @@ import java.io.File
 
 /**
  * UI test on a device or emulator: a listing whose photo and video have left the phone (real thumbnails left in
- * their place) is reposted. Share photos brings the original bytes back from the share, kept in memory here, and
- * hands them to the system share sheet through the device's own FileProvider.
+ * their place) is reposted. Copy images to gallery brings the original bytes back from the share, kept in memory
+ * here, and puts them in the phone's real gallery.
  */
 @RunWith(AndroidJUnit4::class)
 class RepostDeviceTest {
@@ -53,7 +47,7 @@ class RepostDeviceTest {
     private val realRemoteFiles = app.remoteFiles
     private lateinit var id: String
 
-    /** Quartz point, sent to the share and removed from the phone; the share sheet's intent caught, not shown. */
+    /** Quartz point, sent to the share and removed from the phone. */
     private val quartz = object : ExternalResource() {
         override fun before() {
             clear()
@@ -64,13 +58,9 @@ class RepostDeviceTest {
             app.listings.addVideo(id, app.listings.newCapture(id, Shot.Video).apply { writeBytes(videoBytes) })
             app.shareUpload.send(id, remote)
             app.listings.removeFromPhone(id, ::writeThumbnail)
-            Intents.init()
-            Intents.intending(hasAction(Intent.ACTION_CHOOSER))
-                .respondWith(Instrumentation.ActivityResult(Activity.RESULT_OK, null))
         }
 
         override fun after() {
-            Intents.release()
             app.remoteFiles = realRemoteFiles
             clear()
         }
@@ -80,6 +70,7 @@ class RepostDeviceTest {
             app.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().clear().commit()
             encryptedPrefs(app).edit().clear().commit()
             crystals.deleteRecursively()
+            clearGallery(app)
             app.listings.rebuildIndex()
         }
     }
@@ -94,21 +85,16 @@ class RepostDeviceTest {
     }
 
     @Test
-    fun sharePhotosBringsTheOriginalsBackFromTheShareAndSendsThemInOrder() {
+    fun copyingToTheGalleryBringsTheOriginalsBackFromTheShareInOrder() {
         waitFor(hasText("Quartz point"))
         compose.onNodeWithText("Quartz point").performClick()
         waitFor(hasText("On the share. Only thumbnails are on this phone."))
-        compose.onNodeWithText("Share photos").performScrollTo().performClick()
+        compose.onNodeWithText("Copy images to gallery").performScrollTo().performClick()
 
-        compose.waitUntil(15_000) { Intents.getIntents().any { it.action == Intent.ACTION_CHOOSER } }
-        val chooser = Intents.getIntents().single { it.action == Intent.ACTION_CHOOSER }
-        @Suppress("DEPRECATION")
-        val sent = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
-        @Suppress("DEPRECATION")
-        val uris = sent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
-        assertEquals(listOf("image/jpeg", "video/mp4"), uris.map { app.contentResolver.getType(it) })
-        val shared = uris.map { uri -> app.contentResolver.openInputStream(uri)!!.use { it.readBytes() } }
-        assertArrayEquals(photoBytes, shared[0])
-        assertArrayEquals(videoBytes, shared[1])
+        waitFor(hasText("Remove images from gallery"))
+        val copies = galleryCopies(app)
+        assertEquals(listOf("image/jpeg", "video/mp4"), copies.map { it.type })
+        assertArrayEquals(photoBytes, copies[0].bytes)
+        assertArrayEquals(videoBytes, copies[1].bytes)
     }
 }

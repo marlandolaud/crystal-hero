@@ -1,6 +1,10 @@
 package com.crystallistings.app
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -16,8 +20,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -53,7 +59,7 @@ import com.crystallistings.domain.soldSummary
 import com.crystallistings.domain.Sending
 import com.crystallistings.domain.ShareRebuild
 import com.crystallistings.domain.moved
-import com.crystallistings.domain.whyNoShare
+import com.crystallistings.domain.whyNoGallery
 import java.io.File
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
@@ -74,6 +80,12 @@ private const val SALE = "listing/{id}/sale"
 
 /** Where New bulk purchase leaves the id of the purchase she logged, for the listing screen it goes back to. */
 private const val NEW_PURCHASE = "newPurchase"
+
+private const val STILL_IN_GALLERY = "Couldn't remove the images from the gallery. Try again."
+
+/** Whether the app may add to the gallery now. From Android 10 on it always may; before, only once she allows it. */
+private fun mayWriteToGallery(context: Context): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
+    ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
 
 /** The app's screens and how she moves between them. */
 @Composable
@@ -177,14 +189,43 @@ fun CrystalApp(viewModel: ListingsViewModel) {
             var photos by remember(id) { mutableStateOf(emptyList<File>()) }
             // Whether its full-size files are on the phone; once removed, only thumbnails are shown.
             var onPhone by remember(id) { mutableStateOf(true) }
-            // Whether all of them are: if not, only thumbnails are shown, and Share brings the rest back first.
+            // Whether all of them are: if not, only thumbnails are shown, and copying them brings the rest back first.
             var allHere by remember(id) { mutableStateOf(true) }
             val scope = rememberCoroutineScope()
             val snackbar = remember { SnackbarHostState() }
             var changes by remember(id) { mutableIntStateOf(0) }
-            // Its files coming back from the share before they are shared: how many of how many are back.
-            var downloading by remember(id) { mutableStateOf<Pair<Int, Int>?>(null) }
-            var downloadFailed by remember(id) { mutableStateOf<String?>(null) }
+            // Whether its copies are in the phone's gallery, and how far a copy there has got.
+            var inGallery by remember(id) { mutableStateOf(false) }
+            val toGallery by viewModel.toGallery.collectAsState()
+            /** Looks again at which of its files are on the phone and in the gallery. */
+            suspend fun lookAtFiles() {
+                onPhone = viewModel.onPhone(id)
+                allHere = viewModel.allOnPhone(id)
+                photos = viewModel.previewFiles(id)
+                inGallery = viewModel.inGallery(id)
+            }
+            // A copy that ended, perhaps while she was away from this screen: shown, and said once.
+            LaunchedEffect(toGallery[id]) {
+                withContext(Dispatchers.Main.immediate) {
+                    val ended = toGallery[id] as? ToGallery.Finished ?: return@withContext
+                    lookAtFiles()
+                    viewModel.toldOfCopy(id)
+                    val said = if (ended.copied) "Copied to the gallery" else "Couldn't copy the images to the gallery. Try again."
+                    scope.launch { snackbar.showSnackbar(said) }
+                }
+            }
+            val askForStorage = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+                if (allowed) {
+                    viewModel.copyToGallery(id)
+                } else {
+                    scope.launch { snackbar.showSnackbar("Allow storage access to copy images to the gallery") }
+                }
+            }
+            // Looked at each time she comes to this screen: she may have deleted them in her gallery app meanwhile.
+            LifecycleResumeEffect(id) {
+                val look = scope.launch(Dispatchers.Main.immediate) { inGallery = viewModel.inGallery(id) }
+                onPauseOrDispose { look.cancel() }
+            }
             /**
              * Shows [shown] straight away (if any), then the files [change] leaves; if it couldn't be done, the
              * files as they are on the phone, and why.
@@ -225,6 +266,7 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                             listing = viewModel.load(id) ?: listing
                             onPhone = viewModel.onPhone(id)
                             allHere = viewModel.allOnPhone(id)
+                            inGallery = viewModel.inGallery(id)
                             if (!onPhone) photos = viewModel.previewFiles(id)
                         }
                     }
@@ -270,41 +312,34 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                             // Main thread: Compose state is touched once the files are gone.
                             scope.launch(Dispatchers.Main.immediate) {
                                 if (viewModel.removeFromPhone(id)) {
-                                    onPhone = viewModel.onPhone(id)
-                                    allHere = viewModel.allOnPhone(id)
-                                    photos = viewModel.previewFiles(id)
+                                    lookAtFiles()
+                                    if (inGallery) snackbar.showSnackbar(STILL_IN_GALLERY)
                                 } else {
                                     snackbar.showSnackbar("Couldn't remove it from the phone. Try again.")
                                 }
                             }
                         }
                     },
-                    onShare = {
-                        if (allHere) {
-                            // Its files in her order, as the grid shows them.
-                            context.startActivity(listingShareChooser(context, photos))
-                        } else if (downloading == null) {
-                            downloadFailed = null
-                            // Main thread: Compose state is touched once the files are all here.
-                            scope.launch(Dispatchers.Main.immediate) {
-                                // Any that left the phone come back from the share first.
-                                val why = viewModel.bringBack(id) { done, total -> downloading = done to total }
-                                downloading = null
-                                if (why != null) {
-                                    downloadFailed = why
-                                } else {
-                                    onPhone = viewModel.onPhone(id)
-                                    allHere = viewModel.allOnPhone(id)
-                                    photos = viewModel.previewFiles(id)
-                                    // Its files in her order, as the grid shows them.
-                                    context.startActivity(listingShareChooser(context, viewModel.photoFiles(id)))
-                                }
-                            }
+                    onCopyToGallery = {
+                        if (mayWriteToGallery(context)) {
+                            viewModel.copyToGallery(id)
+                        } else {
+                            askForStorage.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                         }
                     },
-                    whyNoShare = whyNoShare(photos.size),
-                    downloading = downloading,
-                    downloadFailed = downloadFailed,
+                    whyNoGallery = whyNoGallery(photos.size),
+                    inGallery = inGallery,
+                    onRemoveFromGallery = {
+                        // Main thread: Compose state is touched once the copies are gone.
+                        scope.launch(Dispatchers.Main.immediate) {
+                            val removed = viewModel.removeFromGallery(id)
+                            inGallery = viewModel.inGallery(id)
+                            if (!removed) snackbar.showSnackbar(STILL_IN_GALLERY)
+                        }
+                    },
+                    copying = toGallery[id] is ToGallery.Copying,
+                    downloading = (toGallery[id] as? ToGallery.Downloading)?.let { step -> step.done to step.total },
+                    downloadFailed = (toGallery[id] as? ToGallery.NotDownloaded)?.why,
                     snackbar = snackbar,
                     // Coming back, this screen reads the listing again, with the sale as it now is.
                     onMarkSold = { nav.navigate("listing/$id/sale") },
@@ -318,6 +353,8 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                                 if (viewModel.delete(id)) {
                                     nav.popBackStack()
                                 } else {
+                                    // Its copies may have gone even so.
+                                    inGallery = viewModel.inGallery(id)
                                     snackbar.showSnackbar("Couldn't delete it. Try again.")
                                 }
                             }
@@ -374,11 +411,16 @@ private fun ListingFormRoute(
     thumbnailsOnly: Boolean = false,
     /** Removes its full-size files from the phone, once she confirms; none when it can't be done now. */
     onRemoveFromPhone: (() -> Unit)? = null,
-    /** Opens the share sheet with its photos and videos. */
-    onShare: () -> Unit = {},
-    /** Why Share is off; a new listing has nothing to share yet. */
-    whyNoShare: String? = whyNoShare(files = 0),
-    /** How many of its files are back from the share, of how many, while they come back to be shared. */
+    /** Copies its photos and videos to the phone's gallery. */
+    onCopyToGallery: () -> Unit = {},
+    /** Why they can't be; a new listing has nothing to copy yet. */
+    whyNoGallery: String? = whyNoGallery(files = 0),
+    /** Its copies are in the gallery, for [onRemoveFromGallery] to delete. */
+    inGallery: Boolean = false,
+    onRemoveFromGallery: () -> Unit = {},
+    /** Its copies are on their way into the gallery. */
+    copying: Boolean = false,
+    /** How many of its files are back from the share, of how many, while they come back to be copied. */
     downloading: Pair<Int, Int>? = null,
     /** Why its files couldn't be brought back from the share. */
     downloadFailed: String? = null,
@@ -441,8 +483,11 @@ private fun ListingFormRoute(
         onSendToShare = onSendToShare?.let { send -> { form -> save(form, send) } },
         thumbnailsOnly = thumbnailsOnly,
         onRemoveFromPhone = onRemoveFromPhone,
-        onShare = onShare,
-        whyNoShare = whyNoShare,
+        onCopyToGallery = onCopyToGallery,
+        whyNoGallery = whyNoGallery,
+        inGallery = inGallery,
+        onRemoveFromGallery = onRemoveFromGallery,
+        copying = copying,
         downloading = downloading,
         downloadFailed = downloadFailed,
         snackbar = snackbar,

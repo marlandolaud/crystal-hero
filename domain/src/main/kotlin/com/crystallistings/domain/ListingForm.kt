@@ -30,11 +30,11 @@ internal data class CheckedForm(
 /** A plain amount of money as she types it: 24, 24.5 or 24.50. */
 internal val money = Regex("\\d+(\\.\\d{1,2})?")
 
-/** [typed] without spaces or a dollar sign: what is left of an amount she typed. */
-private fun bare(typed: String) = typed.trim().removePrefix("$").trim()
+/** [typed] without spaces around it or a dollar sign: the bare number of an amount she typed. */
+fun bareAmount(typed: String) = typed.trim().removePrefix("$").trim()
 
 /** Whether [typed] is blank or a plain amount like 24 or $24.50. */
-private fun amountOrBlank(typed: String) = bare(typed).let { it.isEmpty() || money.matches(it) }
+private fun amountOrBlank(typed: String) = bareAmount(typed).let { it.isEmpty() || money.matches(it) }
 
 /**
  * Checks [form]: a title is required, and a price, if given, is a plain amount like 24 or 24.50. So is a typed
@@ -42,7 +42,7 @@ private fun amountOrBlank(typed: String) = bare(typed).let { it.isEmpty() || mon
  */
 internal fun check(form: ListingForm): Pair<CheckedForm?, FormErrors> {
     val title = form.title.trim()
-    val typedPrice = bare(form.price)
+    val typedPrice = bareAmount(form.price)
     val costOk = form.purchaseId != null || amountOrBlank(form.cost)
     val errors = FormErrors(
         title = if (title.isEmpty()) "Add a title" else null,
@@ -55,6 +55,6 @@ internal fun check(form: ListingForm): Pair<CheckedForm?, FormErrors> {
         form.description,
         typedPrice.takeIf { it.isNotEmpty() }?.toBigDecimal(),
         form.purchaseId,
-        if (form.purchaseId == null) bare(form.cost).takeIf { it.isNotEmpty() }?.toBigDecimal() else null,
+        if (form.purchaseId == null) bareAmount(form.cost).takeIf { it.isNotEmpty() }?.toBigDecimal() else null,
     ) to errors
 }

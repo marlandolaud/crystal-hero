@@ -29,7 +29,8 @@ class ListingScreenTest {
 
     private val saved = mutableListOf<ListingForm>()
     private var backs = 0
-    private var shares = 0
+    private var copies = 0
+    private var removals = 0
     private val clipboard = ApplicationProvider.getApplicationContext<Context>()
         .getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
 
@@ -37,7 +38,9 @@ class ListingScreenTest {
         initial: ListingForm = ListingForm(""),
         errors: FormErrors = FormErrors(),
         status: String? = null,
-        whyNoShare: String? = null,
+        whyNoGallery: String? = null,
+        inGallery: Boolean = false,
+        copying: Boolean = false,
         downloading: Pair<Int, Int>? = null,
         downloadFailed: String? = null,
     ) {
@@ -48,8 +51,11 @@ class ListingScreenTest {
                 status = status,
                 onSave = { saved += it },
                 onBack = { backs++ },
-                onShare = { shares++ },
-                whyNoShare = whyNoShare,
+                onCopyToGallery = { copies++ },
+                onRemoveFromGallery = { removals++ },
+                whyNoGallery = whyNoGallery,
+                inGallery = inGallery,
+                copying = copying,
                 downloading = downloading,
                 downloadFailed = downloadFailed,
             )
@@ -98,54 +104,146 @@ class ListingScreenTest {
         assertEquals(1, backs)
     }
 
+    private fun copied() = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
+
     @Test
-    fun copyForPostingCopiesTheDescriptionAsTyped() {
+    fun theDescriptionsIconCopiesItAsTyped() {
         show(initial = ListingForm("Quartz point", "Clear quartz", "24"))
 
         compose.onNodeWithText("Description").performTextInput("Lemurian ")
-        compose.onNodeWithText("Copy for posting").performClick()
+        compose.onNodeWithContentDescription("Copy description").performClick()
 
-        assertEquals("Lemurian Clear quartz", clipboard.primaryClip?.getItemAt(0)?.text.toString())
+        assertEquals("Lemurian Clear quartz", copied())
         compose.onNodeWithText("Description copied").assertIsDisplayed()
     }
 
     @Test
-    fun copyForPostingWithNoDescriptionCopiesNothingAndSaysSo() {
+    fun theTitlesIconCopiesItAsTyped() {
+        show(initial = ListingForm("Quartz point", "Clear quartz", "24"))
+
+        compose.onNodeWithText("Title").performTextInput("Lemurian ")
+        compose.onNodeWithContentDescription("Copy title").performClick()
+
+        assertEquals("Lemurian Quartz point", copied())
+        compose.onNodeWithText("Title copied").assertIsDisplayed()
+    }
+
+    @Test
+    fun thePricesIconCopiesTheBareNumber() {
+        show(initial = ListingForm("Quartz point", "Clear quartz", "24.50"))
+
+        compose.onNodeWithText("Price").performTextInput("$ ")
+        compose.onNodeWithContentDescription("Copy price").performClick()
+
+        assertEquals("24.50", copied())
+        compose.onNodeWithText("Price copied").assertIsDisplayed()
+    }
+
+    @Test
+    fun theLatestCopysMessageShowsAtOnce() {
+        show(initial = ListingForm("Quartz point", "Clear quartz", "24"))
+
+        compose.onNodeWithContentDescription("Copy title").performClick()
+        compose.onNodeWithText("Title copied").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Copy price").performClick()
+
+        compose.onNodeWithText("Price copied").assertIsDisplayed()
+    }
+
+    @Test
+    fun anEmptyDescriptionCopiesNothingAndSaysSo() {
         show(initial = ListingForm("Quartz point", "", "24"))
 
-        compose.onNodeWithText("Copy for posting").performClick()
+        compose.onNodeWithContentDescription("Copy description").performClick()
 
         assertFalse(clipboard.hasPrimaryClip())
         compose.onNodeWithText("Write a description to copy").assertIsDisplayed()
     }
 
     @Test
-    fun sharePhotosOpensTheShareSheet() {
+    fun anEmptyTitleCopiesNothingAndSaysSo() {
+        show(initial = ListingForm(" "))
+
+        compose.onNodeWithContentDescription("Copy title").performClick()
+
+        assertFalse(clipboard.hasPrimaryClip())
+        compose.onNodeWithText("Write a title to copy").assertIsDisplayed()
+    }
+
+    @Test
+    fun anEmptyPriceCopiesNothingAndSaysSo() {
+        show(initial = ListingForm("Quartz point", "Clear quartz", "$"))
+
+        compose.onNodeWithContentDescription("Copy price").performClick()
+
+        assertFalse(clipboard.hasPrimaryClip())
+        compose.onNodeWithText("Write a price to copy").assertIsDisplayed()
+    }
+
+    @Test
+    fun theCostHasNoCopyIcon() {
         show()
 
-        compose.onNodeWithText("Share photos").assertIsEnabled().performClick()
-
-        assertEquals(1, shares)
+        compose.onNodeWithContentDescription("Copy cost").assertDoesNotExist()
     }
 
     @Test
-    fun shareIsOffWithTheReasonWhenItCantBeShared() {
-        show(whyNoShare = "Take photos to share them")
+    fun theOldShareAndCopyButtonsAreGone() {
+        show()
 
-        compose.onNodeWithText("Share photos").assertIsNotEnabled().performClick()
-
-        assertEquals(0, shares)
-        compose.onNodeWithText("Take photos to share them").assertIsDisplayed()
+        compose.onNodeWithText("Share photos").assertDoesNotExist()
+        compose.onNodeWithText("Copy for posting").assertDoesNotExist()
     }
 
     @Test
-    fun whileItsFilesComeBackFromTheShareShareIsOffAndSaysHowFarAlong() {
+    fun copyImagesToGalleryCopiesThem() {
+        show()
+
+        compose.onNodeWithText("Remove images from gallery").assertDoesNotExist()
+        compose.onNodeWithText("Copy images to gallery").assertIsEnabled().performClick()
+
+        assertEquals(1, copies)
+    }
+
+    @Test
+    fun onceTheyAreInTheGalleryTheButtonRemovesThem() {
+        // Even with no photos left in the listing: the copies are still there to remove.
+        show(inGallery = true, whyNoGallery = "Take photos to copy them to the gallery")
+
+        compose.onNodeWithText("Copy images to gallery").assertDoesNotExist()
+        compose.onNodeWithText("Take photos to copy them to the gallery").assertDoesNotExist()
+        compose.onNodeWithText("Remove images from gallery").assertIsEnabled().performClick()
+
+        assertEquals(1, removals)
+        assertEquals(0, copies)
+    }
+
+    @Test
+    fun copyingIsOffWithTheReasonWhenItCantBeDone() {
+        show(whyNoGallery = "Take photos to copy them to the gallery")
+
+        compose.onNodeWithText("Copy images to gallery").assertIsNotEnabled().performClick()
+
+        assertEquals(0, copies)
+        compose.onNodeWithText("Take photos to copy them to the gallery").assertIsDisplayed()
+    }
+
+    @Test
+    fun whileACopyIsRunningTheButtonIsOff() {
+        show(copying = true)
+
+        compose.onNodeWithText("Copying to the gallery…").assertIsDisplayed()
+        compose.onNodeWithText("Copy images to gallery").assertIsNotEnabled()
+    }
+
+    @Test
+    fun whileItsFilesComeBackFromTheShareCopyingIsOffAndSaysHowFarAlong() {
         show(downloading = 1 to 3)
 
         compose.onNodeWithText("Downloading from the share · 1 of 3").assertIsDisplayed()
-        compose.onNodeWithText("Share photos").assertIsNotEnabled().performClick()
+        compose.onNodeWithText("Copy images to gallery").assertIsNotEnabled().performClick()
 
-        assertEquals(0, shares)
+        assertEquals(0, copies)
     }
 
     @Test
@@ -156,12 +254,12 @@ class ListingScreenTest {
     }
 
     @Test
-    fun aDownloadThatFailedSaysWhyAndTryAgainSharesAgain() {
+    fun aDownloadThatFailedSaysWhyAndTryAgainCopiesAgain() {
         show(downloadFailed = "Couldn't reach the share. Check you're on home Wi-Fi, then try again.")
 
         compose.onNodeWithText("Couldn't reach the share. Check you're on home Wi-Fi, then try again.").assertIsDisplayed()
         compose.onNodeWithText("Try again").performClick()
 
-        assertEquals(1, shares)
+        assertEquals(1, copies)
     }
 }

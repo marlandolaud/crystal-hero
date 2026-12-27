@@ -27,10 +27,10 @@ Today the flow is shoot in the stock camera, edit in Google’s editor, post, th
 3. Tap **Take photos**. The in-app camera saves each photo or video straight into that listing, with a Photo / Video toggle.
 4. After each shot, the photo opens in the editor for crop and rotate, or she taps **Keep** to skip editing.
 5. Back on the listing, she reorders photos, deletes bad ones, or adds more.
-6. She taps **Copy for posting** to copy the description, and **Share** to send the photos to Depop or Marketplace through Android’s share sheet.
+6. She taps **Copy images to gallery**, which puts the photos in a gallery folder named after the listing (`2026-12-27 Clear quartz from Arkansas`), and picks them from there in Depop or Marketplace. The copy icons next to the title, description and price copy each one to paste in. Afterwards she taps **Remove images from gallery**.
 7. When she’s ready, she taps **Send to share**. The listing uploads to the Samba share as one folder.
-8. Once every file is verified on the share, the listing is marked “On share”. She chooses when the phone copy goes: right after the upload (the Remove from phone after upload setting), or later by tapping Remove from phone on the listing, for example once it has been posted. Thumbnails stay either way.
-9. To repost later, she searches “quartz”, opens the listing, and the app pulls the photos back down on demand.
+8. Once every file is verified on the share, the listing is marked “On share”. She chooses when the phone copy goes: right after the upload (the Remove from phone after upload setting), or later by tapping Remove from phone on the listing, for example once it has been posted. Thumbnails stay either way, and any copies in the gallery go with the phone copy.
+9. To repost later, she searches “quartz”, opens the listing, and Copy images to gallery pulls the photos back down first.
 
 ## Screens
 
@@ -39,7 +39,7 @@ Six screens. Mock-ups of each are in the companion design.
 | Screen | What it does | Key controls |
 | --- | --- | --- |
 | Listings | All listings, newest first, with cover thumbnail, title, date, photo count and status (On phone / Uploading / On share) | Search bar, status filter, New listing button |
-| New / edit listing | Title, description, price, From bulk purchase dropdown with piece cost; photo and video grid (tags left off for now) | Take photos, reorder, delete photo, Copy for posting, Share, Send to share, Remove from phone |
+| New / edit listing | Title, description, price, From bulk purchase dropdown with piece cost; photo and video grid (tags left off for now) | Take photos, reorder, delete photo, copy icons (title, description, price), Copy images to gallery / Remove images from gallery, Send to share, Remove from phone |
 | Camera | Full-screen CameraX preview; every shot saves into the current listing | Shutter, flash, flip, Photo / Video toggle, thumbnail of last shot, Done |
 | Editor | One photo at a time | Crop handles, rotate 90°, aspect presets (free, 1:1, 4:5, 3:4), Reset, Save |
 | Settings | Samba connection and storage rules | Server, share, folder, username, password, Test connection, Remove from phone after upload toggle, Upload only on home Wi-Fi toggle |
@@ -79,7 +79,7 @@ Folder name = date, slugged title, and a short id so two listings with the same 
 
 Because the JSON travels with the photos, the share is readable from a laptop too, and the app can rebuild its index from the share if the phone is replaced.
 
-**On the phone:** drafts live in app-private storage (not the camera roll), so photos never clutter Google Photos. After upload, only small thumbnails stay cached.
+**On the phone:** drafts live in app-private storage (not the camera roll), so photos never clutter Google Photos. After upload, only small thumbnails stay cached. Copy images to gallery puts a copy of each file, unchanged, in a folder of the listing’s own under `DCIM/`, where other apps’ photo pickers look. The copies are a snapshot: later edits don’t change them. They stay until she taps Remove images from gallery, removes the listing from the phone or deletes it. Which folder is whose is kept on the phone only, never in `listing.json` or on the share. Android 8 and 9 ask for storage access on the first copy; later versions need no permission.
 
 ## Samba upload
 
@@ -90,7 +90,7 @@ Upload runs only when she taps Send to share, and the phone copy is deleted only
 3. Upload each photo to a `.part` file, then rename it to its final name.
 4. Compare the remote file size with the local one for every photo.
 5. Write `listing.json` last, so a folder without it is known to be incomplete.
-6. Mark the listing uploaded in the local index. If Remove from phone after upload is on, delete the full-size local files now; otherwise they stay until she taps Remove from phone on the listing.
+6. Mark the listing uploaded in the local index. If Remove from phone after upload is on, delete the full-size local files and any copies in the gallery now; otherwise they stay until she taps Remove from phone on the listing.
 
 The upload runs as a WorkManager job with a network constraint, so it survives the app closing and retries on failure. Credentials are stored with EncryptedSharedPreferences. Library: jcifs-ng (SMB2/3). SMB encryption is not required.
 
@@ -104,7 +104,7 @@ A third-party camera app’s videos were rejected by a sale platform as not high
 - **Frame rate:** 30 fps.
 - **Format:** MP4, H.264 video, AAC audio, the most widely accepted combination.
 - **Bitrate:** the camera’s default for that quality, with no in-app re-encoding.
-- **Upload:** the original file goes to the share and to the share sheet unchanged.
+- **Upload:** the original file goes to the share and to the phone’s gallery unchanged.
 
 The camera screen shows the active quality (e.g. “1080p · 30”) so she can see it before recording. A listing’s grid shows videos with a play badge and duration; videos are kept as recorded, with no editing (trim was dropped from the roadmap on 2026-12-20).
 
@@ -163,7 +163,7 @@ v1 is roughly two weekends of work.
 | 1. Listings + camera | Listings screen, new listing form, CameraX saving into listing folders, Room index |
 | 2. Editor | Crop, rotate, aspect presets, save over original |
 | 3. Send to share | Settings screen, jcifs-ng upload worker, verify, Remove from phone (automatic or manual), home Wi-Fi option |
-| 4. Repost | Search, pull photos back from the share, Copy for posting, Android share sheet |
+| 4. Repost | Search, pull photos back from the share, Copy images to gallery, copy icons |
 | 5. Money | Bulk purchases, linking listings to purchases, Mark as sold, Money screen totals, year-end report |
 
 **Later ideas:** brightness and white-balance sliders, background removal, an “Archive” state for sold items, a sold price field.

@@ -118,16 +118,20 @@ class SendToShareWorker(context: Context, params: WorkerParameters) : CoroutineW
     }
 
     /**
-     * Removes listing [id]'s full-size files, now every one is verified on the share. If that fails they stay, and
-     * she can still remove them from the listing: the send itself went through.
+     * Removes listing [id]'s full-size files, now every one is verified on the share, then its copies in the gallery.
+     * What couldn't be removed stays, and she can still remove it from the listing, which says so: the send itself went
+     * through.
      */
     private suspend fun removeFromPhone(app: CrystalApplication, id: String) {
         try {
-            withContext(Dispatchers.IO) { app.listings.removeFromPhone(id, ::writeThumbnail) }
+            withContext(Dispatchers.IO) {
+                app.listings.removeFromPhone(id, ::writeThumbnail)
+                app.gallery.remove(id)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            Log.w(TAG, "Sent listing $id, but couldn't remove it from the phone", e)
+            Log.w(TAG, "Sent listing $id, but couldn't remove all of it from the phone and its gallery", e)
         }
     }
 

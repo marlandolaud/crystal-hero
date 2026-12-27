@@ -60,6 +60,7 @@ import com.crystallistings.domain.FormErrors
 import com.crystallistings.domain.ListingForm
 import com.crystallistings.domain.PurchaseChoice
 import com.crystallistings.domain.SoldSummary
+import com.crystallistings.domain.bareAmount
 import com.crystallistings.domain.dollars
 import java.io.File
 
@@ -71,10 +72,12 @@ import java.io.File
  * Take photos hands over what she typed, to be saved before the camera opens; so does Send to share, shown only
  * when [onSendToShare] is given. Remove from phone, shown only when [onRemoveFromPhone] is given, asks first. With
  * [thumbnailsOnly] (its files have left the phone), [photos] are thumbnails, shown with nothing to edit or add.
- * Copy for posting copies the description as typed; Share photos ([onShare]) sends the files to another app, and is
- * off, saying why, while [whyNoShare] gives a reason. While its files come back from the share ([downloading]: how
- * many of how many are back), Share is off and says how far along; [downloadFailed] says why they couldn't be, with
- * Try again, which shares again.
+ * The icons in the title, description and price copy each as typed, to paste into a post. Copy images to gallery
+ * ([onCopyToGallery]) puts the files where other apps' pickers see them, and is off, saying why, while [whyNoGallery]
+ * gives a reason; once they are there ([inGallery]), Remove images from gallery ([onRemoveFromGallery]) takes its
+ * place. While its files come back from the share ([downloading]: how many of how many are back) or are being copied
+ * ([copying]), it is off and says so; [downloadFailed] says why they couldn't be brought back, with Try again, which
+ * copies again.
  * From bulk purchase offers [purchases] (newest first): picking one shows its piece cost read-only; Not from a bulk
  * purchase lets her type the cost; New bulk purchase ([onNewPurchase]) logs one, and once [newPurchase] names it, it
  * is picked.
@@ -99,8 +102,11 @@ fun ListingScreen(
     onSendToShare: ((ListingForm) -> Unit)? = null,
     thumbnailsOnly: Boolean = false,
     onRemoveFromPhone: (() -> Unit)? = null,
-    onShare: () -> Unit = {},
-    whyNoShare: String? = null,
+    onCopyToGallery: () -> Unit = {},
+    whyNoGallery: String? = null,
+    inGallery: Boolean = false,
+    onRemoveFromGallery: () -> Unit = {},
+    copying: Boolean = false,
     downloading: Pair<Int, Int>? = null,
     downloadFailed: String? = null,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
@@ -123,6 +129,16 @@ fun ListingScreen(
     var cost by rememberSaveable { mutableStateOf(if (initial.purchaseId == null) initial.cost else "") }
     // The purchase she just logged from here is the one this listing is from.
     LaunchedEffect(newPurchase) { if (newPurchase != null) purchaseId = newPurchase }
+    /** Copies [text], a listing's [field], to paste into a post; or, if there is none, says to write one. */
+    fun copyField(field: String, text: String) {
+        val copied = text.isNotBlank()
+        if (copied) clipboard.setText(AnnotatedString(text))
+        // The last message goes at once, so this one isn't kept waiting behind it.
+        snackbar.currentSnackbarData?.dismiss()
+        scope.launch {
+            snackbar.showSnackbar(if (copied) "$field copied" else "Write a ${field.lowercase()} to copy")
+        }
+    }
     fun form() = ListingForm(title, description, price, purchaseId, cost)
 
     Scaffold(
@@ -167,6 +183,7 @@ fun ListingScreen(
                 singleLine = true,
                 isError = errors.title != null,
                 supportingText = errors.title?.let { { Text(it) } },
+                trailingIcon = { CopyButton("Copy title") { copyField("Title", title) } },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
             OutlinedTextField(
@@ -175,11 +192,19 @@ fun ListingScreen(
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Description") },
                 minLines = 4,
+                trailingIcon = { CopyButton("Copy description") { copyField("Description", description) } },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
             PurchaseDropdown(purchases, purchaseId, onPick = { purchaseId = it }, onNewPurchase = onNewPurchase)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MoneyField("Price", price, errors.price, Modifier.weight(1f)) { price = it }
+                MoneyField(
+                    "Price",
+                    price,
+                    errors.price,
+                    Modifier.weight(1f),
+                    // The bare number, so it pastes into a number box.
+                    icon = { CopyButton("Copy price") { copyField("Price", bareAmount(price)) } },
+                ) { price = it }
                 val linked = purchaseId
                 if (linked == null) {
                     MoneyField("Cost", cost, errors.cost, Modifier.weight(1f)) { cost = it }
@@ -204,28 +229,24 @@ fun ListingScreen(
             ) {
                 Text("Take photos", fontWeight = FontWeight.SemiBold)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(
-                    onClick = {
-                        val copied = description.isNotBlank()
-                        if (copied) clipboard.setText(AnnotatedString(description))
-                        scope.launch { snackbar.showSnackbar(if (copied) "Description copied" else "Write a description to copy") }
-                    },
-                    modifier = Modifier.weight(1f).height(46.dp),
-                    shape = RoundedCornerShape(12.dp),
-                ) {
-                    Text("Copy for posting", fontWeight = FontWeight.SemiBold)
-                }
-                OutlinedButton(
-                    onClick = onShare,
-                    enabled = whyNoShare == null && downloading == null,
-                    modifier = Modifier.weight(1f).height(46.dp),
-                    shape = RoundedCornerShape(12.dp),
-                ) {
-                    Text("Share photos", fontWeight = FontWeight.SemiBold)
-                }
+            OutlinedButton(
+                onClick = if (inGallery) onRemoveFromGallery else onCopyToGallery,
+                // What is there can always be removed, whatever has become of the listing's photos since.
+                enabled = inGallery || (whyNoGallery == null && downloading == null && !copying),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.5.dp, Lavender),
+            ) {
+                Text(if (inGallery) "Remove images from gallery" else "Copy images to gallery", fontWeight = FontWeight.SemiBold)
             }
-            whyNoShare?.let {
+            val note = when {
+                copying -> "Copying to the gallery…"
+                // Removing a listing from the phone takes its copies too, so these are ones it couldn't.
+                inGallery && thumbnailsOnly -> "Its images couldn't be removed from the gallery with the rest"
+                inGallery -> null
+                else -> whyNoGallery
+            }
+            note?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             downloading?.let { (done, total) ->
@@ -243,7 +264,7 @@ fun ListingScreen(
             downloadFailed?.let {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(it, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                    TextButton(onClick = onShare) { Text("Try again") }
+                    TextButton(onClick = onCopyToGallery) { Text("Try again") }
                 }
             }
             if (onSendToShare != null) {
@@ -299,7 +320,7 @@ fun ListingScreen(
         AlertDialog(
             onDismissRequest = { askingToRemove = false },
             title = { Text("Remove from phone?") },
-            text = { Text("The full-size photos and videos are deleted from this phone. They stay on the share, and thumbnails stay here.") },
+            text = { Text("The full-size photos and videos are deleted from this phone, and so are any copies in its gallery. They stay on the share, and thumbnails stay here.") },
             confirmButton = {
                 TextButton(onClick = {
                     askingToRemove = false
@@ -363,15 +384,29 @@ private fun PurchaseDropdown(
     }
 }
 
+/** The icon in a field that copies it; [label] says which, to a screen reader. */
+@Composable
+private fun CopyButton(label: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick) { Icon(CopyIcon, contentDescription = label) }
+}
+
 /** An amount of money she types, like the price: with a $ in front and the number keyboard. */
 @Composable
-private fun MoneyField(label: String, value: String, error: String?, modifier: Modifier, onChange: (String) -> Unit) {
+private fun MoneyField(
+    label: String,
+    value: String,
+    error: String?,
+    modifier: Modifier,
+    icon: (@Composable () -> Unit)? = null,
+    onChange: (String) -> Unit,
+) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         modifier = modifier,
         label = { Text(label) },
         prefix = { Text("$") },
+        trailingIcon = icon,
         singleLine = true,
         isError = error != null,
         supportingText = error?.let { { Text(it) } },

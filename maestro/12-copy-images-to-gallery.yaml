@@ -1,5 +1,5 @@
-# Copy for posting and Share: Copy for posting copies the description and says so; Share photos is off,
-# saying why, until the listing has a photo, then opens Android's share sheet.
+# Copy images to gallery is off, saying why, until the listing has a photo. Tapped, it becomes Remove images
+# from gallery; tapped again, it goes back. The title, description and price each have a copy icon.
 appId: com.crystallistings.app
 ---
 - launchApp:
@@ -19,11 +19,11 @@ appId: com.crystallistings.app
 - tapOn: "Description"
 - inputText: "Clear quartz from Arkansas"
 - hideKeyboard
+- assertVisible: "Copy title"
+- assertVisible: "Copy description"
+- assertVisible: "Copy price"
 - scrollUntilVisible:
-    element: "Copy for posting"
-- tapOn: "Copy for posting"
-- assertVisible: "Description copied"
-- assertVisible: "Take photos to share them"
+    element: "Take photos to copy them to the gallery"
 - tapOn: "Take photos"
 - tapOn: "Take photo"
 - extendedWaitUntil:
@@ -36,12 +36,15 @@ appId: com.crystallistings.app
 - tapOn: "Done"
 - assertVisible: "Photo 1"
 - scrollUntilVisible:
-    element: "Share photos"
-- assertNotVisible: "Take photos to share them"
-- tapOn: "Share photos"
-# Android's share sheet, over the app: the listing's screen is no longer in front.
+    element: "Copy images to gallery"
+- assertNotVisible: "Take photos to copy them to the gallery"
+- tapOn: "Copy images to gallery"
 - extendedWaitUntil:
-    notVisible: "Copy for posting"
-    timeout: 10000
-- back
-- assertVisible: "Share photos"
+    visible: "Remove images from gallery"
+    timeout: 15000
+- assertNotVisible: "Copy images to gallery"
+- tapOn: "Remove images from gallery"
+- extendedWaitUntil:
+    visible: "Copy images to gallery"
+    timeout: 15000
+- assertNotVisible: "Remove images from gallery"

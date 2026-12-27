@@ -1,9 +1,6 @@
 package com.crystallistings.app
 
-import android.app.Activity
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.os.Looper
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -25,7 +22,7 @@ import com.crystallistings.domain.SambaSettings
 import com.crystallistings.domain.SaveResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -37,7 +34,7 @@ import java.util.concurrent.Executors
 
 /**
  * Integration: reposting a listing whose full-size files have left the phone, through the real app, folders and
- * index, with the share kept in memory. Share photos brings them back first, then opens the share sheet.
+ * index, with the share and the gallery kept in memory. Copy images to gallery brings them back first, then copies them.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -48,6 +45,7 @@ class RepostFlowTest {
 
     private val app = ApplicationProvider.getApplicationContext<CrystalApplication>()
     private val remote = FakeRemoteFiles()
+    private val gallery = FakeGallery()
     private lateinit var id: String
 
     /** The bytes of the listing's two photos, as taken. */
@@ -56,7 +54,7 @@ class RepostFlowTest {
     /** Quartz necklace, with two photos, sent to the share and then removed from the phone. */
     @Before
     fun setUp() {
-        forgetFileProviderRoots()
+        app.gallery = gallery
         WorkManagerTestInitHelper.initializeTestWorkManager(
             app,
             Configuration.Builder().setExecutor(SynchronousExecutor()).build(),
@@ -89,47 +87,29 @@ class RepostFlowTest {
     /** The listing's full-size files on the phone, by name. */
     private fun fullSize() = listOf("01.jpg", "02.jpg").filter { File(folder, it).exists() }
 
-    /** Waits for the app to start an activity, and returns what it started. */
-    private fun startedBy(scenario: ActivityScenario<MainActivity>): Intent {
-        var started: Intent? = null
+    /** Waits for the listing's files to be in the gallery, and returns them, by their bytes. */
+    private fun copied(): List<List<Byte>> {
         compose.waitUntil(5_000) {
             // The download finishes on the main thread, which Robolectric runs only when asked.
             shadowOf(Looper.getMainLooper()).idle()
-            scenario.onActivity { activity: Activity -> started = started ?: shadowOf(activity).nextStartedActivity }
-            started != null
+            shown("Remove images from gallery")
         }
-        return started!!
+        return gallery.albums.getValue(id).second
     }
 
-    private fun nothingStartedBy(scenario: ActivityScenario<MainActivity>): Intent? {
-        var started: Intent? = null
-        scenario.onActivity { activity: Activity -> started = shadowOf(activity).nextStartedActivity }
-        return started
-    }
-
-    /** The files the share sheet [chooser] offers, by their bytes. */
-    private fun offered(chooser: Intent): List<List<Byte>> {
-        assertEquals(Intent.ACTION_CHOOSER, chooser.action)
-        @Suppress("DEPRECATION")
-        val sent = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
-        @Suppress("DEPRECATION")
-        val uris = sent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
-        return uris.map { uri -> app.contentResolver.openInputStream(uri)!!.use { it.readBytes() }.toList() }
-    }
-
-    /** Opens the listing, which shows only thumbnails, and taps Share photos. */
-    private fun openAndShare() {
+    /** Opens the listing, which shows only thumbnails, and taps Copy images to gallery. */
+    private fun openAndCopy() {
         waitFor("Quartz necklace").performClick()
         waitFor("On the share. Only thumbnails are on this phone.")
-        waitFor("Share photos").performScrollTo().performClick()
+        waitFor("Copy images to gallery").performScrollTo().performClick()
     }
 
     @Test
-    fun sharePhotosBringsTheFilesBackFromTheShareThenOffersThemInHerOrder() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            openAndShare()
+    fun copyingBringsTheFilesBackFromTheShareThenCopiesThemInHerOrder() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openAndCopy()
 
-            assertEquals(taken.map { it.toList() }, offered(startedBy(scenario)))
+            assertEquals(taken.map { it.toList() }, copied())
             assertEquals(listOf("01.jpg", "02.jpg"), fullSize())
             assertEquals(ListingStatus.Uploaded, onWorkerThread { app.listings.get(id)!!.status })
             waitFor("On share").assertIsDisplayed()
@@ -137,44 +117,44 @@ class RepostFlowTest {
     }
 
     @Test
-    fun whileTheFilesComeBackItSaysHowFarAlongAndShareIsOff() {
+    fun whileTheFilesComeBackItSaysHowFarAlongAndCopyingIsOff() {
         remote.holdReads()
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            openAndShare()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openAndCopy()
 
             waitFor("Downloading from the share · 0 of 2").assertIsDisplayed()
-            waitFor("Share photos").assertIsNotEnabled()
+            waitFor("Copy images to gallery").assertIsNotEnabled()
             remote.release()
 
-            assertEquals(2, offered(startedBy(scenario)).size)
+            assertEquals(2, copied().size)
         }
     }
 
     @Test
-    fun aShareThatCantBeReachedSaysSoAndTryAgainSharesOnceItCan() {
+    fun aShareThatCantBeReachedSaysSoAndTryAgainCopiesOnceItCan() {
         remote.unreachable = true
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            openAndShare()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openAndCopy()
 
             waitFor("Couldn't reach the share. Check you're on home Wi-Fi, then try again.").assertIsDisplayed()
-            assertNull(nothingStartedBy(scenario))
+            assertTrue(gallery.albums.isEmpty())
             assertEquals(emptyList<String>(), fullSize())
 
             remote.unreachable = false
             waitFor("Try again").performClick()
 
-            assertEquals(taken.map { it.toList() }, offered(startedBy(scenario)))
+            assertEquals(taken.map { it.toList() }, copied())
         }
     }
 
     @Test
-    fun aFileThatComesDownTheWrongSizeIsNotSharedAndSaysWhich() {
+    fun aFileThatComesDownTheWrongSizeIsNotCopiedAndSaysWhich() {
         remote.shortReads = true
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            openAndShare()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openAndCopy()
 
             waitFor("Couldn't download: 01.jpg came down as 2 bytes, not 3").assertIsDisplayed()
-            assertNull(nothingStartedBy(scenario))
+            assertTrue(gallery.albums.isEmpty())
             assertEquals(emptyList<String>(), fullSize())
         }
     }
@@ -182,37 +162,53 @@ class RepostFlowTest {
     @Test
     fun withTheShareNotSetUpItSaysToSetItUp() {
         app.settings.samba = SambaSettings()
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            openAndShare()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openAndCopy()
 
             waitFor("Set up the share in Settings first").assertIsDisplayed()
-            assertNull(nothingStartedBy(scenario))
+            assertTrue(gallery.albums.isEmpty())
         }
     }
 
     @Test
-    fun aListingWhoseFilesAreOnThePhoneIsSharedWithoutGoingToTheShare() {
+    fun aListingWhoseFilesAreOnThePhoneIsCopiedWithoutGoingToTheShare() {
         onWorkerThread { File(folder, ".thumbs").listFiles()!!.forEach { it.delete() } }
         taken.forEachIndexed { i, bytes -> File(folder, "0${i + 1}.jpg").writeBytes(bytes) }
         remote.unreachable = true
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        ActivityScenario.launch(MainActivity::class.java).use {
             waitFor("Quartz necklace").performClick()
-            waitFor("Share photos").performScrollTo().performClick()
+            waitFor("Copy images to gallery").performScrollTo().performClick()
 
-            assertEquals(taken.map { it.toList() }, offered(startedBy(scenario)))
+            assertEquals(taken.map { it.toList() }, copied())
         }
     }
 
     @Test
     fun onceBackOnThePhoneItCanBeRemovedAgain() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            openAndShare()
-            startedBy(scenario)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openAndCopy()
+            copied()
 
             waitFor("Remove from phone").performScrollTo().performClick()
             waitFor("Remove").performClick()
 
             waitFor("On the share. Only thumbnails are on this phone.").assertIsDisplayed()
+            assertEquals(emptyList<String>(), fullSize())
+            assertTrue(gallery.albums.isEmpty())
+            waitFor("Copy images to gallery")
+        }
+    }
+
+    @Test
+    fun copiesAreRemovedFromTheGalleryWithoutBringingAnythingBack() {
+        gallery.albums[id] = "Quartz" to taken.map { it.toList() }
+        remote.unreachable = true
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("Quartz necklace").performClick()
+            waitFor("Remove images from gallery").performScrollTo().performClick()
+
+            waitFor("Copy images to gallery")
+            assertTrue(gallery.albums.isEmpty())
             assertEquals(emptyList<String>(), fullSize())
         }
     }
@@ -221,14 +217,14 @@ class RepostFlowTest {
     fun aDownloadCutShortLeavesNothingToEditOrAddUntilEveryFileIsBack() {
         // As when she leaves the listing while its files are coming back: the first is back, the second isn't.
         File(folder, "01.jpg").writeBytes(taken[0])
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        ActivityScenario.launch(MainActivity::class.java).use {
             waitFor("Quartz necklace").performClick()
 
             waitFor("On the share. Only thumbnails are on this phone.").assertIsDisplayed()
             assertFalse(shown("Take photos"))
-            waitFor("Share photos").performScrollTo().performClick()
+            waitFor("Copy images to gallery").performScrollTo().performClick()
 
-            assertEquals(taken.map { it.toList() }, offered(startedBy(scenario)))
+            assertEquals(taken.map { it.toList() }, copied())
             waitFor("Take photos").assertIsDisplayed()
         }
     }

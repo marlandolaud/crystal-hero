@@ -360,6 +360,13 @@ class Listings(
     /** Where listing [id]'s folder sits under the root, e.g. 2026/2026-12-20_quartz-necklace_a1b2. */
     fun folderPath(id: String): String = existingFolder(id).relativeTo(root).invariantSeparatorsPath
 
+    /** What listing [id]'s folder in the gallery is called: its date, then its description (see [galleryFolderName]). */
+    fun galleryFolder(id: String): String {
+        val folder = existingFolder(id)
+        val listing = readListing(folder)
+        return galleryFolderName(dateOfFolder(folder.name), listing.description, listing.title)
+    }
+
     /**
      * Puts [listing], read from the share, back on the phone in the folder at [path] under the root (the same
      * place it has on the share), with none of its full-size files: [fetch] writes each of them (by name) into the

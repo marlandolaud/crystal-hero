@@ -6,12 +6,14 @@ import android.content.SharedPreferences
 import com.crystallistings.app.camera.CameraXCamera
 import com.crystallistings.app.camera.ListingCamera
 import com.crystallistings.app.camera.VideoSettings
+import com.crystallistings.app.gallery.MediaStoreGallery
 import com.crystallistings.app.money.receiptJpeg
 import com.crystallistings.app.settings.SettingsStore
 import com.crystallistings.app.settings.encryptedPrefs
 import com.crystallistings.app.sync.SendPurchase
 import com.crystallistings.app.sync.SendReport
 import com.crystallistings.app.sync.SendToShare
+import com.crystallistings.domain.Gallery
 import com.crystallistings.domain.RemoteFiles
 import com.crystallistings.domain.SambaSettings
 import com.crystallistings.domain.SambaShare
@@ -71,6 +73,9 @@ class CrystalApplication : Application(), ImageLoaderFactory, Configuration.Prov
 
     /** Opens the files on the share listings are sent to. Replaceable so JVM tests can use a fake. */
     var remoteFiles: (SambaSettings) -> RemoteFiles = { JcifsShare().files(it) }
+
+    /** The phone's gallery, where listings' copies go. Replaceable so JVM tests can use a fake. */
+    var gallery: Gallery = MediaStoreGallery(this)
 
     /** The files on the share, with the Samba settings as they are now; null if the share isn't set up yet. */
     fun shareFiles(): RemoteFiles? {

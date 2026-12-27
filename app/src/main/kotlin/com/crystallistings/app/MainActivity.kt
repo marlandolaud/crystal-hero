@@ -17,6 +17,7 @@ class MainActivity : ComponentActivity() {
                     sendToShare = app.sendToShare,
                     shareFiles = app::shareFiles,
                     purchases = app.purchases,
+                    gallery = app.gallery,
                 )
             }
         }

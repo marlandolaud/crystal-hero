@@ -23,4 +23,13 @@ class ManifestTest {
 
         assertTrue(requested.toList().toString(), Manifest.permission.INTERNET in requested)
     }
+
+    @Test
+    fun storageIsOnlyAskedForOnAndroid9AndEarlierWhereCopyingToTheGalleryNeedsIt() {
+        val manifest = java.io.File("src/main/AndroidManifest.xml").readText()
+        val storage = Regex("<uses-permission[^>]*STORAGE[^>]*>").findAll(manifest).map { it.value }.toList()
+
+        assertTrue(storage.toString(), storage.single().contains("android:maxSdkVersion=\"28\""))
+        assertTrue(storage.toString(), storage.single().contains("WRITE_EXTERNAL_STORAGE"))
+    }
 }
