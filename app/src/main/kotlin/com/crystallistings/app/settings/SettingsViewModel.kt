@@ -7,7 +7,9 @@ import com.crystallistings.domain.RebuildResult
 import com.crystallistings.domain.SambaSettings
 import com.crystallistings.domain.SambaShare
 import com.crystallistings.domain.checkConnection
+import com.crystallistings.domain.rateText
 import com.crystallistings.domain.rebuildMessage
+import com.crystallistings.domain.parseSalesTaxRate
 import com.crystallistings.domain.whyNoRebuild
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -55,6 +57,11 @@ class SettingsViewModel(
     private val _homeWifiOnly = MutableStateFlow(store.homeWifiOnly)
     val homeWifiOnly: StateFlow<Boolean> = _homeWifiOnly
 
+    private val _salesTaxRate = MutableStateFlow(store.salesTaxRate?.let(::rateText).orEmpty())
+
+    /** Her sales tax rate as typed, whether or not it is one that can be kept; blank for none. */
+    val salesTaxRate: StateFlow<String> = _salesTaxRate
+
     /** Null until she tests, and again once she changes a setting. */
     private val _status = MutableStateFlow<ConnectionStatus?>(null)
     val status: StateFlow<ConnectionStatus?> = _status
@@ -78,6 +85,13 @@ class SettingsViewModel(
     fun changeHomeWifiOnly(on: Boolean) {
         _homeWifiOnly.value = on
         store.homeWifiOnly = on
+    }
+
+    /** Keeps the rate she [typed], or forgets it once cleared. One that isn't valid leaves the last valid one kept. */
+    fun changeSalesTaxRate(typed: String) {
+        _salesTaxRate.value = typed
+        val rate = parseSalesTaxRate(typed)
+        if (rate != null || typed.isBlank()) store.salesTaxRate = rate
     }
 
     fun testConnection() {

@@ -37,6 +37,7 @@ import com.crystallistings.app.money.MoneyViewModel
 import com.crystallistings.app.money.PurchaseEditing
 import com.crystallistings.app.money.receiptFrom
 import com.crystallistings.app.settings.SettingsScreen
+import com.crystallistings.app.settings.SettingsStore
 import com.crystallistings.app.settings.SettingsViewModel
 import com.crystallistings.domain.FormErrors
 import com.crystallistings.domain.Listing
@@ -61,6 +62,7 @@ import com.crystallistings.domain.ShareRebuild
 import com.crystallistings.domain.moved
 import com.crystallistings.domain.whyNoGallery
 import java.io.File
+import java.math.BigDecimal
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -594,6 +596,23 @@ private fun moneyViewModel(owner: ViewModelStoreOwner): MoneyViewModel {
         ) }
 }
 
+/** Her saved sales tax rate while a purchase form is open: [set] keeps a new one, and shows it on the form. */
+private class SavedSalesTaxRate(private val settings: SettingsStore) {
+    var value by mutableStateOf(settings.salesTaxRate)
+        private set
+
+    fun set(rate: BigDecimal) {
+        settings.salesTaxRate = rate
+        value = rate
+    }
+}
+
+@Composable
+private fun rememberSalesTaxRate(): SavedSalesTaxRate {
+    val app = LocalContext.current.applicationContext as CrystalApplication
+    return remember { SavedSalesTaxRate(app.settings) }
+}
+
 /**
  * Add purchase, saving through [viewModel]: closes once saved ([onDone] with the new purchase's id), or shows why it
  * couldn't be. Back closes it with none.
@@ -605,6 +624,7 @@ private fun AddPurchaseRoute(viewModel: MoneyViewModel, back: String = "Back to 
     var problem by remember { mutableStateOf<String?>(null) }
     var receipt by rememberSaveable { mutableStateOf<Uri?>(null) }
     var saving by remember { mutableStateOf(false) }
+    val salesTaxRate = rememberSalesTaxRate()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picked ->
         // Backing out of the picker keeps the receipt she had.
         if (picked != null) receipt = picked
@@ -639,6 +659,8 @@ private fun AddPurchaseRoute(viewModel: MoneyViewModel, back: String = "Back to 
         },
         onBack = { onDone(null) },
         back = back,
+        salesTaxRate = salesTaxRate.value,
+        onSaveSalesTaxRate = salesTaxRate::set,
     )
 }
 
@@ -656,6 +678,7 @@ private fun EditPurchaseRoute(viewModel: MoneyViewModel, id: String, onDone: () 
     var picked by rememberSaveable { mutableStateOf<Uri?>(null) }
     var removed by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+    val salesTaxRate = rememberSalesTaxRate()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         // Backing out of the picker keeps the receipt she had.
         if (uri != null) {
@@ -706,6 +729,8 @@ private fun EditPurchaseRoute(viewModel: MoneyViewModel, id: String, onDone: () 
             }
         },
         onBack = onDone,
+        salesTaxRate = salesTaxRate.value,
+        onSaveSalesTaxRate = salesTaxRate::set,
     )
 }
 
@@ -717,6 +742,7 @@ private fun SettingsRoute(viewModel: SettingsViewModel, onBack: () -> Unit) {
     val homeWifiOnly by viewModel.homeWifiOnly.collectAsState()
     val status by viewModel.status.collectAsState()
     val rebuild by viewModel.rebuild.collectAsState()
+    val salesTaxRate by viewModel.salesTaxRate.collectAsState()
     SettingsScreen(
         samba = samba,
         removeAfterUpload = removeAfterUpload,
@@ -729,5 +755,7 @@ private fun SettingsRoute(viewModel: SettingsViewModel, onBack: () -> Unit) {
         onBack = onBack,
         rebuild = rebuild,
         onRebuild = viewModel::rebuildFromShare,
+        salesTaxRate = salesTaxRate,
+        onSalesTaxRateChange = viewModel::changeSalesTaxRate,
     )
 }

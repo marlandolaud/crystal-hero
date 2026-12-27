@@ -2,6 +2,7 @@ package com.crystallistings.app.settings
 
 import android.content.SharedPreferences
 import com.crystallistings.domain.SambaSettings
+import java.math.BigDecimal
 
 private const val SERVER = "server"
 private const val SHARE = "share"
@@ -10,6 +11,7 @@ private const val USERNAME = "username"
 private const val PASSWORD = "password"
 private const val REMOVE_AFTER_UPLOAD = "remove_after_upload"
 private const val HOME_WIFI_ONLY = "home_wifi_only"
+private const val SALES_TAX_RATE = "sales_tax_rate"
 
 /**
  * What she set on the Settings screen, kept between visits. The password is kept only in the encrypted preferences
@@ -61,4 +63,9 @@ class SettingsStore(private val prefs: SharedPreferences, openSecrets: () -> Sha
     var homeWifiOnly: Boolean
         get() = prefs.getBoolean(HOME_WIFI_ONLY, true)
         set(value) = prefs.edit().putBoolean(HOME_WIFI_ONLY, value).apply()
+
+    /** Her sales tax rate in percent, like 8.25; null until she sets one. */
+    var salesTaxRate: BigDecimal?
+        get() = prefs.getString(SALES_TAX_RATE, null)?.toBigDecimal()
+        set(value) = prefs.edit().putString(SALES_TAX_RATE, value?.toPlainString()).apply()
 }

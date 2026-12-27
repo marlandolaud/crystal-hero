@@ -6,9 +6,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.crystallistings.domain.SambaSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.math.BigDecimal
 
 /**
  * Integration: the Settings screen's values in SharedPreferences. Robolectric has no Android Keystore, so plain
@@ -96,5 +98,28 @@ class SettingsStoreTest {
         store().homeWifiOnly = false
 
         assertFalse(store().homeWifiOnly)
+    }
+
+    @Test
+    fun thereIsNoSalesTaxRateUntilSheSetsOne() {
+        assertNull(store().salesTaxRate)
+    }
+
+    @Test
+    fun theSalesTaxRateIsReadBackLaterAndCanBeCleared() {
+        store().salesTaxRate = BigDecimal("8.875")
+        assertEquals(BigDecimal("8.875"), store().salesTaxRate)
+
+        store().salesTaxRate = null
+        assertNull(store().salesTaxRate)
+    }
+
+    @Test
+    fun theSalesTaxRateLeavesTheEncryptedPasswordUnopened() {
+        val unopened = SettingsStore(prefs) { error("opened the encrypted preferences") }
+
+        unopened.salesTaxRate = BigDecimal("8.25")
+
+        assertEquals(BigDecimal("8.25"), unopened.salesTaxRate)
     }
 }

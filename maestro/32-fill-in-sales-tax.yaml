@@ -1,0 +1,74 @@
+# Filling in sales tax: she sets her rate once, from the first purchase's form, which fills in the tax. On the next
+# purchase one tap fills it in. The rate then shows in Settings.
+appId: com.crystallistings.app
+---
+- launchApp:
+    clearState: true
+# Slow emulators sometimes show a system "isn't responding" dialog for another app
+# (often the launcher) over ours. Close it if it's there; it isn't part of this app.
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Close app"
+- tapOn: "Money and profit"
+- tapOn: "Add purchase"
+- tapOn: "Name"
+- inputText: "Quartz points"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Item cost"
+    centerElement: true
+- tapOn: "Item cost"
+- inputText: "180"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Set tax rate"
+    centerElement: true
+- tapOn: "Set tax rate"
+- tapOn: "Sales tax rate"
+- inputText: "8.25"
+- tapOn: "Save rate"
+- assertNotVisible: "Save rate"
+- assertVisible: "14.85"
+- scrollUntilVisible:
+    element: "Pieces"
+    centerElement: true
+- tapOn: "Pieces"
+- inputText: "10"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Total \\$194.85 · \\$19.49 each"
+- tapOn: "Save"
+- assertVisible: "Quartz points, 10 pcs"
+- assertVisible: "\\$194.85"
+# The second purchase: one tap.
+- tapOn: "Add purchase"
+- tapOn: "Name"
+- inputText: "Amethyst clusters"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Item cost"
+    centerElement: true
+- tapOn: "Item cost"
+- inputText: "200"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Fill in sales tax at 8.25%"
+    centerElement: true
+- tapOn: "Fill in sales tax at 8.25%"
+- assertVisible: "16.50"
+- scrollUntilVisible:
+    element: "Pieces"
+    centerElement: true
+- tapOn: "Pieces"
+- inputText: "10"
+- hideKeyboard
+- tapOn: "Save"
+- assertVisible: "Amethyst clusters, 10 pcs"
+- assertVisible: "\\$216.50"
+- tapOn: "Back to listings"
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Sales tax rate"
+- assertVisible: "8.25"

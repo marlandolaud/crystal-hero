@@ -44,7 +44,9 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.crystallistings.domain.SALES_TAX_RATE_REFUSED
 import com.crystallistings.domain.SambaSettings
+import com.crystallistings.domain.parseSalesTaxRate
 
 // Colours from docs/mockups.
 private val ConnectedGreen = Color(0xFF1F7A4D)
@@ -52,7 +54,8 @@ private val ProblemRed = Color(0xFFB3261E)
 
 /**
  * Settings: the Samba share ([samba], changed with [onSambaChange]) with Test connection and what it found
- * ([status]), and the two storage switches. Every change is handed straight back, to be saved.
+ * ([status]), the two storage switches, and her [salesTaxRate] as typed. Every change is handed straight back, to be
+ * saved.
  */
 @Composable
 fun SettingsScreen(
@@ -67,6 +70,8 @@ fun SettingsScreen(
     onBack: () -> Unit,
     rebuild: RebuildStatus? = null,
     onRebuild: () -> Unit = {},
+    salesTaxRate: String = "",
+    onSalesTaxRateChange: (String) -> Unit = {},
 ) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(
@@ -118,6 +123,16 @@ fun SettingsScreen(
                         onHomeWifiOnlyChange,
                     )
                 }
+                Section("Bulk purchases") {
+                    SettingField(
+                        "Sales tax rate",
+                        salesTaxRate,
+                        KeyboardType.Decimal,
+                        suffix = "%",
+                        error = SALES_TAX_RATE_REFUSED.takeIf { salesTaxRate.isNotBlank() && parseSalesTaxRate(salesTaxRate) == null },
+                        onChange = onSalesTaxRateChange,
+                    )
+                }
                 Section("New phone") {
                     Text(
                         "Brings back the listings already on the share, with thumbnails. Folders that never finished sending are skipped.",
@@ -161,12 +176,17 @@ private fun SettingField(
     keyboard: KeyboardType = KeyboardType.Text,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     modifier: Modifier = Modifier.fillMaxWidth(),
+    suffix: String? = null,
+    error: String? = null,
     onChange: (String) -> Unit,
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(label) },
+        suffix = suffix?.let { { Text(it) } },
+        isError = error != null,
+        supportingText = error?.let { { Text(it) } },
         singleLine = true,
         visualTransformation = visualTransformation,
         // Server names, shares and logins are typed exactly: no capitals or corrections added.

@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -41,17 +42,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.crystallistings.app.PictureViewer
 import com.crystallistings.domain.PurchaseErrors
 import com.crystallistings.domain.PurchaseForm
+import com.crystallistings.domain.SALES_TAX_RATE_REFUSED
 import com.crystallistings.domain.Supplier
 import com.crystallistings.domain.purchaseFigures
+import com.crystallistings.domain.rateText
+import com.crystallistings.domain.salesTaxFor
+import com.crystallistings.domain.parseSalesTaxRate
+import java.math.BigDecimal
 
 /** Keeps what she typed across a rotation, each field under its own name. */
 private val FormSaver = mapSaver(
@@ -104,10 +113,15 @@ fun AddPurchaseScreen(
     notice: (PurchaseForm) -> String? = { null },
     /** Takes the receipt away; null where she can't (Add purchase). */
     onRemoveReceipt: (() -> Unit)? = null,
+    /** Her sales tax rate in percent, which the button by Sales tax fills the tax in from; null until she sets one. */
+    salesTaxRate: BigDecimal? = null,
+    /** Keeps the rate she set from the form. */
+    onSaveSalesTaxRate: (BigDecimal) -> Unit = {},
 ) {
     var form by rememberSaveable(stateSaver = FormSaver) { mutableStateOf(initial) }
     // Open over the form, so closing it returns to the form as she left it.
     var viewingReceipt by rememberSaveable { mutableStateOf(false) }
+    var settingRate by rememberSaveable { mutableStateOf(false) }
     val figures = purchaseFigures(form)
     Box {
         Scaffold(
@@ -163,7 +177,17 @@ fun AddPurchaseScreen(
                     Money("Item cost", form.itemCost, errors.itemCost) { form = form.copy(itemCost = it) }
                     Money("Shipping", form.shipping, errors.shipping) { form = form.copy(shipping = it) }
                     Money("Import duties or customs fees", form.duties, errors.duties) { form = form.copy(duties = it) }
-                    Money("Sales tax", form.salesTax, errors.salesTax) { form = form.copy(salesTax = it) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Money("Sales tax", form.salesTax, errors.salesTax, modifier = Modifier.weight(1f)) {
+                            form = form.copy(salesTax = it)
+                        }
+                        SalesTaxButton(
+                            rate = salesTaxRate,
+                            tax = salesTaxRate?.let { salesTaxFor(form, it) },
+                            onFill = { form = form.copy(salesTax = it) },
+                            onSetRate = { settingRate = true },
+                        )
+                    }
                     Field("Pieces", form.pieces, KeyboardType.Number, errors.pieces, hint = piecesHint) { form = form.copy(pieces = it) }
                     figures.total?.let { total ->
                         Text(
@@ -201,6 +225,74 @@ fun AddPurchaseScreen(
             PictureViewer(receipt, description = "Receipt", closeLabel = "Close receipt", onClose = { viewingReceipt = false })
         }
     }
+    if (settingRate) {
+        SalesTaxRateDialog(
+            onSave = { rate ->
+                settingRate = false
+                onSaveSalesTaxRate(rate)
+                salesTaxFor(form, rate)?.let { form = form.copy(salesTax = it) }
+            },
+            onCancel = { settingRate = false },
+        )
+    }
+}
+
+/**
+ * The button by Sales tax. With a [rate] it fills in the [tax] worked out from it ([onFill]), or is disabled while
+ * there is none; without one it asks for the rate ([onSetRate]).
+ */
+@Composable
+private fun SalesTaxButton(rate: BigDecimal?, tax: String?, onFill: (String) -> Unit, onSetRate: () -> Unit) {
+    // As tall as the field's box and level with it, below the room the field leaves for its label.
+    val place = Modifier.padding(top = 8.dp).height(56.dp)
+    if (rate == null) {
+        OutlinedButton(onClick = onSetRate, shape = RoundedCornerShape(12.dp), modifier = place) {
+            Text("Set tax rate", fontWeight = FontWeight.SemiBold)
+        }
+    } else {
+        val percent = "${rateText(rate)}%"
+        OutlinedButton(
+            onClick = { tax?.let(onFill) },
+            enabled = tax != null,
+            shape = RoundedCornerShape(12.dp),
+            modifier = place.semantics { contentDescription = "Fill in sales tax at $percent" },
+        ) {
+            Text("Fill $percent", fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+/** Asks for her sales tax rate, over the form: hands a valid one to [onSave], and says why another is refused. */
+@Composable
+private fun SalesTaxRateDialog(onSave: (BigDecimal) -> Unit, onCancel: () -> Unit) {
+    var typed by rememberSaveable { mutableStateOf("") }
+    var refused by rememberSaveable { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onCancel,
+        text = {
+            Field(
+                "Sales tax rate",
+                typed,
+                KeyboardType.Decimal,
+                error = if (refused) SALES_TAX_RATE_REFUSED else null,
+                hint = "You can change it later in Settings",
+                suffix = "%",
+            ) {
+                typed = it
+                refused = false
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val rate = parseSalesTaxRate(typed)
+                if (rate == null) refused = true else onSave(rate)
+            }) { Text("Save rate") }
+        },
+        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+        // Its own width: at the platform's, a dialog with a text field never settles under Robolectric.
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.padding(horizontal = 24.dp),
+    )
 }
 
 /**
@@ -229,8 +321,14 @@ private fun ReceiptThumbnail(receipt: Uri, onOpen: () -> Unit) {
 }
 
 @Composable
-private fun Money(label: String, value: String, error: String?, hint: String? = null, onChange: (String) -> Unit) =
-    Field(label, value, KeyboardType.Decimal, error, hint = hint, prefix = "$", onChange = onChange)
+private fun Money(
+    label: String,
+    value: String,
+    error: String?,
+    hint: String? = null,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    onChange: (String) -> Unit,
+) = Field(label, value, KeyboardType.Decimal, error, hint = hint, prefix = "$", modifier = modifier, onChange = onChange)
 
 @Composable
 private fun Field(
@@ -242,6 +340,8 @@ private fun Field(
     singleLine: Boolean = true,
     hint: String? = null,
     prefix: String? = null,
+    suffix: String? = null,
+    modifier: Modifier = Modifier.fillMaxWidth(),
     onChange: (String) -> Unit,
 ) {
     OutlinedTextField(
@@ -249,6 +349,7 @@ private fun Field(
         onValueChange = onChange,
         label = { Text(label) },
         prefix = prefix?.let { { Text(it) } },
+        suffix = suffix?.let { { Text(it) } },
         isError = error != null,
         supportingText = (error ?: hint)?.let { { Text(it) } },
         singleLine = singleLine,
@@ -257,6 +358,6 @@ private fun Field(
             keyboardType = keyboard,
         ),
         shape = RoundedCornerShape(10.dp),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
     )
 }
