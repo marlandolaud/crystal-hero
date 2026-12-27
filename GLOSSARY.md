@@ -16,6 +16,10 @@ _Avoid_: Unit cost, item cost
 What she typed that a listing cost her beyond the pieces it uses, such as a one-off crystal.
 _Avoid_: Extra cost, typed cost
 
+**Sales tax rate**:
+The percentage she sets once and uses to work out a bulk purchase's sales tax from its item cost, when she asks for it. The purchase keeps the amount, not the rate.
+_Avoid_: Tax percentage, VAT
+
 **Pieces left**:
 The pieces of a bulk purchase not yet used in a listing. A listing can use several pieces, from several purchases; they count as used whether or not that listing has sold.
 _Avoid_: Remaining stock, unsold pieces
