@@ -5,15 +5,19 @@ Her record of crystal sale listings, and what each piece cost and sold for.
 ## Language
 
 **Bulk purchase**:
-One order of crystals (a lot) she logs once, with all its costs and how many pieces it held.
+One order (a lot) of crystals, parts such as chains, or supplies such as bubble wrap, that she logs once with all its costs and how many pieces it held. For supplies, the pieces are how many packages she expects to get from it.
 _Avoid_: Batch, lot, order
 
 **Piece cost**:
 What one piece of a bulk purchase cost her: the purchase total split evenly over its pieces, unless she typed her own.
 _Avoid_: Unit cost, item cost
 
+**Other cost**:
+What she typed that a listing cost her beyond the pieces it uses, such as a one-off crystal.
+_Avoid_: Extra cost, typed cost
+
 **Pieces left**:
-The pieces of a bulk purchase not yet made into a listing. A piece counts as used once a listing is linked to it, whether or not that listing has sold.
+The pieces of a bulk purchase not yet used in a listing. A listing can use several pieces, from several purchases; they count as used whether or not that listing has sold.
 _Avoid_: Remaining stock, unsold pieces
 
 **Used up**:
