@@ -69,6 +69,7 @@ fun EditorRoute(viewModel: ListingsViewModel, id: String, name: String, onDone: 
                 }
             },
             onKeep = onDone,
+            detail = { view -> file?.let { viewModel.photoDetail(it, view) } },
         )
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 140.dp))
     }

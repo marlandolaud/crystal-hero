@@ -7,7 +7,10 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.crystallistings.app.camera.ListingCamera
+import com.crystallistings.app.editor.DetailView
 import com.crystallistings.app.editor.EditorPhoto
+import com.crystallistings.app.editor.PhotoDetail
+import com.crystallistings.app.editor.readDetail
 import com.crystallistings.app.editor.readPhoto
 import com.crystallistings.app.editor.writeEdit
 import com.crystallistings.app.editor.writeThumbnail
@@ -314,6 +317,20 @@ class ListingsViewModel(
             readPhoto(file)
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             Log.w(TAG, "Couldn't open ${file.name}", e)
+            null
+        }
+    }
+
+    /** What [view] shows of the photo [file], read from the file itself; null if it can't be read. */
+    suspend fun photoDetail(file: File, view: DetailView): PhotoDetail? = withContext(io) {
+        try {
+            readDetail(file, view)
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            Log.w(TAG, "Couldn't read ${file.name} closer", e)
+            null
+        } catch (e: OutOfMemoryError) {
+            // Only a sharper look at the photo: she can do without it, but not lose her edit.
+            Log.w(TAG, "No memory to read ${file.name} closer", e)
             null
         }
     }

@@ -41,7 +41,7 @@ Six screens. Mock-ups of each are in the companion design.
 | Listings | All listings, newest first, with cover thumbnail, title, date, photo count and status (On phone / Uploading / On share) | Search bar, status filter, New listing button |
 | New / edit listing | Title, description, price, From bulk purchase dropdown with piece cost; photo and video grid (tags left off for now) | Take photos, reorder, delete photo, copy icons (title, description, price), Copy images to gallery / Remove images from gallery, Send to share, Remove from phone |
 | Camera | Full-screen CameraX preview; every shot saves into the current listing | Shutter, flash, flip, Photo / Video toggle, thumbnail of last shot, Done |
-| Editor | One photo at a time | Crop handles, rotate 90°, aspect presets (free, 1:1, 4:5, 3:4), Reset, Save |
+| Editor | One photo at a time | Crop handles, pinch or double-tap to zoom in (the view only, not the crop), rotate 90°, aspect presets (free, 1:1, 4:5, 3:4), Reset, Save |
 | Settings | Samba connection and storage rules | Server, share, folder, username, password, Test connection, Remove from phone after upload toggle, Upload only on home Wi-Fi toggle |
 | Money | Profit year to date, sales by platform, bulk purchases, year-end report | Add purchase, year picker, Year-end report |
 

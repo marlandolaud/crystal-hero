@@ -150,7 +150,7 @@ class CropEdit private constructor(
 }
 
 /** This box on a photo of [size], once the photo is turned and mirrored by [orientation]. */
-private fun Box.through(orientation: Orientation, size: Size): Box {
+fun Box.through(orientation: Orientation, size: Size): Box {
     val a = orientation.map(left, top, size.width, size.height)
     val b = orientation.map(right, bottom, size.width, size.height)
     return Box(minOf(a.x, b.x), minOf(a.y, b.y), maxOf(a.x, b.x), maxOf(a.y, b.y))

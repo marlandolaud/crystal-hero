@@ -111,6 +111,45 @@ class EditorDeviceTest {
     }
 
     @Test
+    fun aRealPinchZoomsInAndACornerDragThenSavesTheExpectedSize() {
+        takeOnePhoto()
+        val file = photo()
+        val (fileWidth, fileHeight) = sizeOf(file)
+        val upright = Orientation.fromExif(exifOf(file)).size(fileWidth, fileHeight)
+        val shownPhoto = compose.onNodeWithContentDescription("Photo being edited")
+        val fitted = shownPhoto.fetchSemanticsNode().size
+        val corner = compose.onNodeWithContentDescription("Crop handle, bottom right")
+
+        // Around the bottom-right corner, so it stays in view.
+        corner.performTouchInput {
+            down(0, center - Offset(100f, 0f))
+            down(1, center - Offset(60f, 0f))
+            repeat(20) {
+                updatePointerBy(0, Offset(-4f, 0f))
+                move()
+            }
+            up(0)
+            up(1)
+        }
+        val zoomed = shownPhoto.fetchSemanticsNode().size
+        // From 40 apart to 120.
+        assertTrue("${fitted.width} to ${zoomed.width}", abs(zoomed.width - fitted.width * 3) < fitted.width * 0.1)
+
+        // A fifth of the zoomed photo's width is a fifth of the crop's, whatever the zoom.
+        corner.performTouchInput {
+            down(center)
+            repeat(20) { moveBy(Offset(-zoomed.width / 5f / 20, 0f)) }
+            up()
+        }
+        compose.onNodeWithText("Save").performClick()
+
+        waitFor(hasText("Saving to this listing · 1 photo"), timeoutMillis = 20_000)
+        val saved = sizeOf(file)
+        assertTrue("width ${saved[0]} of ${upright.width}", abs(saved[0] - upright.width * 0.8) < upright.width * 0.02)
+        assertEquals(upright.height, saved[1])
+    }
+
+    @Test
     fun aPhotoOnTheListingOpensInTheEditorAndKeepAsIsLeavesItAlone() {
         takeOnePhoto()
         compose.onNodeWithText("Keep as is").performClick()

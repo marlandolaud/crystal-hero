@@ -1,0 +1,42 @@
+# Zoom in the crop editor: a double-tap zooms in on the photo, and Save and Keep as is still work from there.
+# Maestro can't pinch; EditorDeviceTest does.
+appId: com.crystallistings.app
+---
+- launchApp:
+    clearState: true
+    permissions:
+      camera: allow
+# Slow emulators sometimes show a system "isn't responding" dialog for another app
+# (often the launcher) over ours. Close it if it's there; it isn't part of this app.
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Close app"
+- tapOn: "New listing"
+- tapOn: "Title"
+- inputText: "Quartz necklace"
+# No hideKeyboard: with a hardware keyboard Gboard shows only a toolbar, and Back then leaves the form.
+# Take photos is below the purchase and cost fields, so it is scrolled into view above the keyboard.
+- scrollUntilVisible:
+    element: "Take photos"
+    centerElement: true
+- tapOn: "Take photos"
+- tapOn: "Take photo"
+- extendedWaitUntil:
+    visible: "Photo 1 of 1"
+    timeout: 15000
+- doubleTapOn: "Photo being edited"
+- assertVisible: "Photo being edited"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "Saving to this listing · 1 photo"
+    timeout: 15000
+- tapOn: "Done"
+- scrollUntilVisible:
+    element: "Photos and video · 1"
+- tapOn: "Photo 1"
+- assertVisible: "Photo 1 of 1"
+- doubleTapOn: "Photo being edited"
+- tapOn: "Keep as is"
+- assertVisible: "Photos and video · 1"

@@ -2,14 +2,24 @@ package com.crystallistings.app.editor
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapRegionDecoder
 import android.graphics.Matrix
+import android.graphics.Rect
 import android.media.ExifInterface
 import android.media.MediaMetadataRetriever
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import com.crystallistings.domain.Box
 import com.crystallistings.domain.CropEdit
 import com.crystallistings.domain.Orientation
+import com.crystallistings.domain.Size
 import com.crystallistings.domain.isVideo
+import com.crystallistings.domain.through
 import java.io.File
 import java.io.IOException
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.pow
 
 /** Previews are decoded no bigger than this on their longer side (a power-of-two step down from the file). */
 private const val PREVIEW_SIDE = 2048
@@ -45,6 +55,47 @@ fun readPhoto(file: File, maxPreviewSide: Int = PREVIEW_SIDE): EditorPhoto {
         ?: throw IOException("Couldn't read ${file.name}")
     val exif = ExifInterface(file.path).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
     return EditorPhoto(CropEdit.of(bounds.outWidth, bounds.outHeight, Orientation.fromExif(exif)), small)
+}
+
+/**
+ * What she has zoomed in on: [part] of the photo as she sees it, turned and mirrored by [orientation], drawn at [scale]
+ * screen pixels per photo pixel.
+ */
+data class DetailView(val orientation: Orientation, val part: Box, val scale: Double)
+
+/** [part] of a photo as she sees it, sharp enough to zoom in on. */
+class PhotoDetail(val part: Box, val bitmap: Bitmap) {
+    internal val image: ImageBitmap = bitmap.asImageBitmap()
+}
+
+/**
+ * Reads the part of the photo [file] that [view] shows, out to whole pixels, from the file itself. Only that part is
+ * decoded, and to no more than twice as many pixels as it fills on screen, so however big the photo is it takes little
+ * memory. Throws [IOException] if it can't be read.
+ */
+fun readDetail(file: File, view: DetailView): PhotoDetail {
+    @Suppress("DEPRECATION") // Its replacement needs Android 12.
+    val decoder = BitmapRegionDecoder.newInstance(file.path, false) ?: throw IOException("Couldn't read ${file.name}")
+    try {
+        val whole = Size(decoder.width, decoder.height)
+        val inFile = view.part.through(view.orientation.inverse(), view.orientation.size(whole.width, whole.height))
+        val source = Rect(
+            floor(inFile.left).toInt(),
+            floor(inFile.top).toInt(),
+            ceil(inFile.right).toInt(),
+            ceil(inFile.bottom).toInt(),
+        )
+        var sample = 1
+        while (2 * (sample * view.scale).pow(2) < 1) sample *= 2
+        val cut = decoder.decodeRegion(source, BitmapFactory.Options().apply { inSampleSize = sample })
+            ?: throw IOException("Couldn't read ${file.name}")
+        val read = Box(source.left.toDouble(), source.top.toDouble(), source.right.toDouble(), source.bottom.toDouble())
+        val shown = cut.oriented(view.orientation)
+        if (shown !== cut) cut.recycle()
+        return PhotoDetail(read.through(view.orientation, whole), shown)
+    } finally {
+        decoder.recycle()
+    }
 }
 
 /**
