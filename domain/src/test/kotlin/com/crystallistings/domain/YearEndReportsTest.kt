@@ -44,7 +44,7 @@ class YearEndReportsTest {
     }
 
     private fun sell(title: String, purchaseId: String?, price: String) {
-        val id = (listings.create(ListingForm(title, purchaseId = purchaseId)) as SaveResult.Saved).listing.id
+        val id = (listings.create(ListingForm(title, purchases = listOfNotNull(purchaseId?.let { PickedPurchase(it) }))) as SaveResult.Saved).listing.id
         listings.markSold(id, SaleForm("2026-12-01", Platform.Depop, price))
     }
 

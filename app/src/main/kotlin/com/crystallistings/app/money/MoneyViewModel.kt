@@ -6,6 +6,7 @@ import android.webkit.MimeTypeMap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.crystallistings.domain.Listing
+import com.crystallistings.domain.MadeFrom
 import com.crystallistings.domain.MoneyTotals
 import com.crystallistings.domain.Purchase
 import com.crystallistings.domain.PurchaseForm
@@ -14,6 +15,7 @@ import com.crystallistings.domain.PurchaseSummary
 import com.crystallistings.domain.Purchases
 import com.crystallistings.domain.Receipt
 import com.crystallistings.domain.ReceiptChange
+import com.crystallistings.domain.pieces
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,8 +32,8 @@ class MoneyViewModel(
     private val purchases: Purchases,
     /** Reads the receipt image she picked, by its content address. */
     private val receiptFrom: (Uri) -> Receipt,
-    /** The titles of the listings made from each purchase, by purchase id (see Listings.madeFrom). */
-    private val madeFrom: () -> Map<String, List<String>> = { emptyMap() },
+    /** The listings made from each purchase, by purchase id, with the pieces each uses (see Listings.madeFrom). */
+    private val madeFrom: () -> Map<String, List<MadeFrom>> = { emptyMap() },
     /** The years she can pick totals for, newest first (see Listings.moneyYears); none shows no totals. */
     private val years: () -> List<Int> = { emptyList() },
     /** The Money screen's totals for a year (see Listings.moneyTotals). */
@@ -138,15 +140,15 @@ class MoneyViewModel(
     }
 
     /**
-     * Purchase [id] to edit, with how many listings are made from it and how many of those sold, and its receipt; null
-     * if it's gone.
+     * Purchase [id] to edit, with how many listings are made from it, how many of those sold and how many pieces they
+     * use, and its receipt; null if it's gone.
      */
     suspend fun editing(id: String): PurchaseEditing? = withContext(io) {
         purchases.get(id)?.let { purchase ->
             val made = listingsFrom(id)
             // A receipt it names that isn't on the phone is still one: just a file that isn't there, which can't be shown.
             val receipt = purchases.receiptFile(purchase) ?: purchase.receipt?.let(::File)
-            PurchaseEditing(purchase, linked = made.size, sold = made.count { it.sale != null }, receipt)
+            PurchaseEditing(purchase, linked = made.size, sold = made.count { it.sale != null }, receipt, madeFrom()[id].orEmpty().pieces)
         }
     }
 
@@ -163,7 +165,7 @@ class MoneyViewModel(
                     removed -> ReceiptChange.Remove
                     else -> ReceiptChange.Keep
                 }
-                purchases.update(id, form, receipt, linked = listingsFrom(id).size)
+                purchases.update(id, form, receipt, madeFrom()[id].orEmpty())
             }
         } catch (e: IOException) {
             null
@@ -194,8 +196,17 @@ sealed interface ReportState {
     data class Done(val message: String) : ReportState
 }
 
-/** A saved [purchase] opened to edit, with the [linked] listings made from it, [sold] of them sold, and its [receipt]. */
-data class PurchaseEditing(val purchase: Purchase, val linked: Int, val sold: Int, val receipt: File? = null)
+/**
+ * A saved [purchase] opened to edit, with the [linked] listings made from it, [sold] of them sold, its [receipt], and
+ * how many [pieces] of it those listings use.
+ */
+data class PurchaseEditing(
+    val purchase: Purchase,
+    val linked: Int,
+    val sold: Int,
+    val receipt: File? = null,
+    val pieces: Int = linked,
+)
 
 /** The Money screen's totals for the [year] she picked, from the [years] she can pick. */
 data class MoneyYear(val year: Int, val years: List<Int>, val totals: MoneyTotals)

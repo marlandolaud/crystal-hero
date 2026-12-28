@@ -61,6 +61,8 @@ data class PurchaseSummary(
     val madeFrom: List<String> = emptyList(),
     val notes: String = "",
     val supplier: String = "",
+    /** [madeFrom] as Money shows it: each title, with how many pieces it uses when more than one. */
+    val listed: List<String> = madeFrom,
 ) {
     /** The words search looks in, worked out once: those of its title, supplier, notes and [madeFrom]. */
     internal val searchedWords: List<String> by lazy {
@@ -68,8 +70,11 @@ data class PurchaseSummary(
     }
 }
 
-/** One purchase in the listing screen's From bulk purchase dropdown: its [label], and what one piece [cost]. */
-data class PurchaseChoice(val id: String, val label: String, val cost: String)
+/**
+ * One purchase the listing screen can use: its [title], its [label] in the From bulk purchase dropdown, what one piece
+ * costs, and how many pieces are [available] to the open listing.
+ */
+data class PurchaseChoice(val id: String, val title: String, val label: String, val pieceCost: BigDecimal, val available: Int)
 
 private val shortDate = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
 private val shortDateWithYear = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH)
@@ -119,14 +124,15 @@ class Purchases(
     /**
      * Changes purchase [id] to what [form] holds, and its receipt as [receipt] says (an old receipt no longer kept is
      * deleted). It keeps its id, when she logged it, and its folder, named as when it was first saved (ADR 0001).
-     * Writes nothing if the form fails its checks, or leaves it fewer pieces than the [linked] listings made from it,
+     * Writes nothing if the form fails its checks, or leaves it fewer pieces than the listings [madeFrom] it use,
      * or if a new receipt can't be copied.
      */
-    fun update(id: String, form: PurchaseForm, receipt: ReceiptChange = ReceiptChange.Keep, linked: Int = 0): PurchaseResult {
+    fun update(id: String, form: PurchaseForm, receipt: ReceiptChange = ReceiptChange.Keep, madeFrom: List<MadeFrom> = emptyList()): PurchaseResult {
         val (checked, errors) = checkPurchase(form)
         if (checked == null) return PurchaseResult.Invalid(errors)
-        if (checked.pieces < linked) {
-            return PurchaseResult.Invalid(PurchaseErrors(pieces = "${madeFromPurchase(linked)}, so it needs at least $linked pieces"))
+        val used = madeFrom.pieces
+        if (checked.pieces < used) {
+            return PurchaseResult.Invalid(PurchaseErrors(pieces = "${piecesUsed(madeFrom.size, used)}, so it needs at least $used pieces"))
         }
         val folder = folderOf(id)
         val before = checkNotNull(readPurchase(folder))
@@ -238,10 +244,10 @@ class Purchases(
     fun get(id: String): Purchase? = all().firstOrNull { it.id == id }
 
     /**
-     * The Money screen's list of purchases, newest first, each with the titles of the listings made from it:
-     * [madeFrom], by purchase id (see [Listings.madeFrom]). Each of those takes one of its pieces.
+     * The Money screen's list of purchases, newest first, each with the listings made from it:
+     * [madeFrom], by purchase id (see [Listings.madeFrom]). Each of those takes the pieces it uses.
      */
-    fun summaries(madeFrom: Map<String, List<String>> = emptyMap()): List<PurchaseSummary> =
+    fun summaries(madeFrom: Map<String, List<MadeFrom>> = emptyMap()): List<PurchaseSummary> =
         all().map { purchase ->
             val made = madeFrom[purchase.id].orEmpty()
             PurchaseSummary(
@@ -250,25 +256,29 @@ class Purchases(
                 meta = "${purchase.supplier.label} · ${dateOf(purchase)} · ${dollars(purchase.costPerPiece)} each · " +
                     "${piecesLeft(purchase, made)} left",
                 total = dollars(purchase.total),
-                madeFrom = made,
+                madeFrom = made.map { it.title },
+                listed = made.map { it.label },
                 notes = purchase.notes,
                 supplier = purchase.supplier.label,
             )
         }
 
     /**
-     * The listing screen's From bulk purchase choices, newest first, counting [madeFrom] as [summaries] does. A
-     * purchase used up (no pieces left) isn't offered, unless it is [linkedTo]: the one the open listing is made from.
+     * The listing screen's From bulk purchase choices, newest first, counting [madeFrom] as [summaries] does. The
+     * pieces [openListing] uses as saved are still its to use, so they count as left here. A purchase with none left
+     * isn't offered.
      */
-    fun choices(madeFrom: Map<String, List<String>> = emptyMap(), linkedTo: String? = null): List<PurchaseChoice> =
+    fun choices(madeFrom: Map<String, List<MadeFrom>> = emptyMap(), openListing: List<UsedPurchase> = emptyList()): List<PurchaseChoice> =
         all().mapNotNull { purchase ->
-            val left = piecesLeft(purchase, madeFrom[purchase.id].orEmpty())
-            val usedUp = left == 0
-            if (usedUp && purchase.id != linkedTo) return@mapNotNull null
+            val its = openListing.firstOrNull { it.id == purchase.id }?.quantity ?: 0
+            val left = piecesLeft(purchase, madeFrom[purchase.id].orEmpty()) + its
+            if (left == 0) return@mapNotNull null
             PurchaseChoice(
                 id = purchase.id,
+                title = purchase.title,
                 label = "${purchase.title} · ${purchase.supplier.label} · ${dateOf(purchase)} ($left left)",
-                cost = dollars(purchase.costPerPiece),
+                pieceCost = purchase.costPerPiece,
+                available = left,
             )
         }
 
@@ -276,8 +286,8 @@ class Purchases(
     private fun dateOf(purchase: Purchase): String =
         (if (purchase.date.year == LocalDate.now(clock).year) shortDate else shortDateWithYear).format(purchase.date)
 
-    /** Its pieces not yet made into a listing; never below none, even if she linked more than it had. */
-    private fun piecesLeft(purchase: Purchase, made: List<String>): Int = (purchase.pieces - made.size).coerceAtLeast(0)
+    /** Its pieces not yet used in a listing; never below none, even if she linked more than it had. */
+    private fun piecesLeft(purchase: Purchase, made: List<MadeFrom>): Int = (purchase.pieces - made.pieces).coerceAtLeast(0)
 
     private fun readPurchase(folder: File): Purchase? =
         runCatching { PurchaseJson.decode(File(folder, PURCHASE_JSON).readText()) }.getOrNull()

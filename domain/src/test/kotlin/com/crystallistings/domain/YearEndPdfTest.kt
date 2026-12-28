@@ -30,7 +30,7 @@ class YearEndPdfTest {
         createdAt = Instant.parse("2026-01-05T12:00:00Z"),
         photos = emptyList(),
         status = ListingStatus.Draft,
-        cost = cost?.let(::BigDecimal),
+        otherCost = cost?.let(::BigDecimal),
         sale = sale,
     )
 

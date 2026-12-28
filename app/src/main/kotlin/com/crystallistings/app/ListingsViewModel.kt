@@ -123,11 +123,13 @@ class ListingsViewModel(
     }
 
     /**
-     * From bulk purchase's choices: her purchases with pieces left, newest first, each with how many are left; and
-     * [linkedTo], the purchase the open listing is made from, even with none left.
+     * The purchases listing [id] (null for a new one) can use: hers with pieces left, newest first, counting the
+     * pieces the listing already uses as left.
      */
-    suspend fun purchaseChoices(linkedTo: String?): List<PurchaseChoice> =
-        withContext(io) { purchases?.choices(listings.madeFrom(), linkedTo = linkedTo).orEmpty() }
+    suspend fun purchaseChoices(id: String?): List<PurchaseChoice> = withContext(io) {
+        val its = id?.let(listings::get)?.purchases.orEmpty()
+        purchases?.choices(listings.madeFrom(), openListing = its).orEmpty()
+    }
 
     suspend fun load(id: String): Listing? = withContext(io) { listings.get(id) }
 

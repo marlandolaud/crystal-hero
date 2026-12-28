@@ -46,7 +46,7 @@ data class MoneyTotals(
     val noSales: String?,
 )
 
-/** A sale's sums: what it grossed, what fees and shipping took, and what its piece cost (none when not given). */
+/** A sale's sums: what it grossed, what fees and shipping took, and what the listing cost (none when not given). */
 private class Sold(val sale: Sale, cost: BigDecimal?) {
     val gross: BigDecimal = sale.price + sale.shippingCharged
     val feesAndShipping: BigDecimal = sale.fees + sale.shippingPaid

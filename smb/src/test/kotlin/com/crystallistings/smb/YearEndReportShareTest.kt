@@ -67,7 +67,7 @@ class YearEndReportShareTest {
     fun freshShareAndSale() {
         samba.execInContainer("sh", "-c", "rm -rf /media/Crystals && mkdir /media/Crystals && chmod 777 /media/Crystals")
         val listings = Listings(File(phone, "Crystals"), MemoryIndex(), clock)
-        val id = (listings.create(ListingForm("Quartz point", cost = "8")) as SaveResult.Saved).listing.id
+        val id = (listings.create(ListingForm("Quartz point", otherCost = "8")) as SaveResult.Saved).listing.id
         listings.markSold(id, SaleForm("2026-12-01", Platform.Depop, "24"))
         reports = YearEndReports(File(phone, "Reports"), listings, Purchases(File(phone, "Purchases"), clock), clock)
     }

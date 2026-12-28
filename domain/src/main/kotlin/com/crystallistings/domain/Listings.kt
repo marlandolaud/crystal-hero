@@ -61,8 +61,8 @@ class Listings(
             createdAt = clock.instant().truncatedTo(ChronoUnit.SECONDS),
             photos = emptyList(),
             status = ListingStatus.Draft,
-            purchaseId = checked.purchaseId,
-            cost = cost(checked, before = null),
+            purchases = usedPurchases(checked.purchases, saved = emptyList(), pieceCost),
+            otherCost = checked.otherCost,
         )
         val folder = folderFor(listing)
         folder.mkdirs()
@@ -70,19 +70,10 @@ class Listings(
         return SaveResult.Saved(listing)
     }
 
-    /**
-     * What a listing saved from [checked] cost: a piece of its purchase, or what she typed. A purchase that isn't on
-     * the phone (not back from the share yet) leaves the cost it had [before] while it stays linked to it.
-     */
-    private fun cost(checked: CheckedForm, before: Listing?): BigDecimal? {
-        val purchase = checked.purchaseId ?: return checked.cost
-        return pieceCost(purchase) ?: before?.takeIf { it.purchaseId == purchase }?.cost
-    }
-
     /** The listing with this [id], read from its folder; null if it isn't on the phone. */
     fun get(id: String): Listing? = folderOf(id)?.let { readListing(it) }
 
-    /** Changes the title, description and price of listing [id]. A new title renames its folder. */
+    /** Changes the title, description, price and costs of listing [id]. A new title renames its folder. */
     fun update(id: String, form: ListingForm): SaveResult {
         val (checked, errors) = check(form)
         if (checked == null) return SaveResult.Invalid(errors)
@@ -92,8 +83,8 @@ class Listings(
             title = checked.title,
             description = checked.description,
             price = checked.price,
-            purchaseId = checked.purchaseId,
-            cost = cost(checked, before),
+            purchases = usedPurchases(checked.purchases, before.purchases, pieceCost),
+            otherCost = checked.otherCost,
         )
         // Only the title part of the name changes: the date stays the one it was created under.
         val folder = File(current.parentFile, folderName(dateOfFolder(current.name), listing.title, id))
@@ -209,12 +200,13 @@ class Listings(
     }
 
     /**
-     * The titles of the listings made from each bulk purchase, newest first, by purchase id: what each purchase has
-     * given. A listing that goes gives its piece back.
+     * The listings made from each bulk purchase, newest first, by purchase id, with the pieces each uses: what each
+     * purchase has given. A listing that goes gives its pieces back.
      */
-    fun madeFrom(): Map<String, List<String>> =
-        index.all().filter { it.purchaseId != null }.sortedByDescending { it.createdAt }
-            .groupBy({ checkNotNull(it.purchaseId) }, { it.title })
+    fun madeFrom(): Map<String, List<MadeFrom>> =
+        index.all().sortedByDescending { it.createdAt }
+            .flatMap { listing -> listing.purchases.map { it.id to MadeFrom(listing.title, it.quantity) } }
+            .groupBy({ it.first }, { it.second })
 
     /** Every listing in the index, sold or not. */
     fun all(): List<Listing> = index.all()
@@ -245,22 +237,25 @@ class Listings(
     }
 
     /**
-     * Gives every listing made from purchase [purchaseId] (sold ones too) its new piece [cost], after an edit to the
-     * purchase. Saved on the phone only, as a sale is. Returns how many listings it changed: none if they already cost
-     * that.
+     * Gives every listing using pieces of purchase [purchaseId] (sold ones too) its new piece [cost], after an edit to
+     * the purchase; what else they cost stays. Saved on the phone only, as a sale is. Returns how many listings it
+     * changed: none if they already had that piece cost.
      */
     fun changePieceCost(purchaseId: String, cost: BigDecimal): Int {
-        val changing = index.all().filter { it.purchaseId == purchaseId && it.cost?.compareTo(cost) != 0 }
-        changing.forEach { listing ->
-            val folder = existingFolder(listing.id)
-            save(readListing(folder).copy(cost = cost), folder)
+        val changing = index.all().filter { listing ->
+            listing.purchases.any { it.id == purchaseId && it.pieceCost?.compareTo(cost) != 0 }
+        }
+        changing.forEach { changed ->
+            val folder = existingFolder(changed.id)
+            val listing = readListing(folder)
+            save(listing.copy(purchases = listing.purchases.map { if (it.id == purchaseId) it.copy(pieceCost = cost) else it }), folder)
         }
         return changing.size
     }
 
     /**
-     * Deletes listing [id] from the phone: its folder and its index row. A copy on the share stays there. Its piece
-     * goes back to the purchase it came from, which counts the listings linked to it. Throws, deleting nothing, if it
+     * Deletes listing [id] from the phone: its folder and its index row. A copy on the share stays there. Its pieces
+     * go back to the purchases it used, which count the listings linked to them. Throws, deleting nothing, if it
      * sold: its sale is a record to keep, so it is undone first.
      */
     fun delete(id: String) {

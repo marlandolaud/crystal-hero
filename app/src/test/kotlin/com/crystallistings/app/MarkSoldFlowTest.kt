@@ -17,6 +17,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.crystallistings.domain.ListingForm
+import com.crystallistings.domain.MadeFrom
+import com.crystallistings.domain.PickedPurchase
 import com.crystallistings.domain.Platform
 import com.crystallistings.domain.PurchaseForm
 import com.crystallistings.domain.PurchaseResult
@@ -96,7 +98,7 @@ class MarkSoldFlowTest {
 
     @Test
     fun markingSoldShowsNetPayoutAndProfitThenTheListingShowsItIsSold() {
-        val id = listing(ListingForm("Quartz necklace", price = "24", cost = "8"))
+        val id = listing(ListingForm("Quartz necklace", price = "24", otherCost = "8"))
         launch()
         open("Quartz necklace")
 
@@ -261,7 +263,7 @@ class MarkSoldFlowTest {
     @Test
     fun deletingAnUnsoldListingRemovesItAndGivesItsPieceBack() {
         val purchase = onWorkerThread { (app.purchases.add(PurchaseForm(date = "2026-11-28", itemCost = "240", pieces = "30")) as PurchaseResult.Saved).purchase.id }
-        val id = listing(ListingForm("Quartz necklace", purchaseId = purchase))
+        val id = listing(ListingForm("Quartz necklace", purchases = listOf(PickedPurchase(purchase))))
         launch()
         open("Quartz necklace")
 
@@ -271,7 +273,24 @@ class MarkSoldFlowTest {
 
         waitFor("No listings yet", substring = true)
         assertNull(app.listings.get(id))
-        assertEquals(emptyMap<String, List<String>>(), onWorkerThread { app.listings.madeFrom() })
+        assertEquals(emptyMap<String, List<MadeFrom>>(), onWorkerThread { app.listings.madeFrom() })
+    }
+
+    @Test
+    fun addingAPurchaseToASoldListingLowersItsProfitByItsCost() {
+        onWorkerThread { app.purchases.add(PurchaseForm(name = "Bubble wrap", date = "2026-11-28", itemCost = "20", pieces = "100")) }
+        listing(ListingForm("Quartz necklace", otherCost = "8"), SaleForm(date = "2026-12-20", price = "24"))
+        launch()
+        open("Quartz necklace")
+        waitFor("Net payout $24.00 · Profit $16.00")
+
+        tap("From bulk purchase")
+        waitFor("Bubble wrap, 100 pcs · Alibaba", substring = true).performClick()
+        compose.onNodeWithText("Save").performClick()
+        waitUntilGone("Save")
+
+        open("Quartz necklace")
+        waitFor("Net payout $24.00 · Profit $15.80").performScrollTo().assertIsDisplayed()
     }
 
     @Test

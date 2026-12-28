@@ -16,6 +16,7 @@ import com.crystallistings.domain.ListingIndex
 import com.crystallistings.domain.ListingStatus
 import com.crystallistings.domain.Platform
 import com.crystallistings.domain.Sale
+import com.crystallistings.domain.UsedPurchase
 import com.crystallistings.domain.searchWords
 import java.time.LocalDate
 import java.time.Instant
@@ -32,10 +33,10 @@ data class ListingRow(
     /** Photo file names in display order, one per line. */
     val photos: String,
     val status: String,
-    /** The bulk purchase it came from; null when it isn't from one. */
-    val purchaseId: String? = null,
-    /** Exact decimal text of what it cost her, e.g. "8.00"; null when there is no cost. */
-    val cost: String? = null,
+    /** The bulk purchases it uses, one per line: how many pieces, the piece cost (empty if unknown), then the id. */
+    val purchases: String = "",
+    /** Exact decimal text of what it cost her beyond them, e.g. "8.00"; null when nothing. */
+    val otherCost: String? = null,
     /** The day it sold, year first; null while unsold, as are the other sale columns. */
     val saleDate: String? = null,
     /** Its sale's platform as listing.json spells it, e.g. "depop". */
@@ -77,7 +78,7 @@ interface ListingDao {
     }
 }
 
-@Database(entities = [ListingRow::class, ListingFtsRow::class], version = 4, exportSchema = false)
+@Database(entities = [ListingRow::class, ListingFtsRow::class], version = 5, exportSchema = false)
 abstract class ListingDatabase : RoomDatabase() {
     abstract fun listings(): ListingDao
 }
@@ -109,8 +110,8 @@ private fun Listing.toRow() = ListingRow(
     createdAtEpochSecond = createdAt.epochSecond,
     photos = photos.joinToString("\n"),
     status = status.json,
-    purchaseId = purchaseId,
-    cost = cost?.toPlainString(),
+    purchases = purchases.joinToString("\n") { "${it.quantity} ${it.pieceCost?.toPlainString().orEmpty()} ${it.id}" },
+    otherCost = otherCost?.toPlainString(),
     saleDate = sale?.date?.toString(),
     salePlatform = sale?.platform?.json,
     salePrice = sale?.price?.toPlainString(),
@@ -118,6 +119,12 @@ private fun Listing.toRow() = ListingRow(
     saleFees = sale?.fees?.toPlainString(),
     saleShippingPaid = sale?.shippingPaid?.toPlainString(),
 )
+
+/** One [line] of [ListingRow.purchases]. The id is last, so nothing in it is taken for the rest. */
+private fun usedPurchase(line: String): UsedPurchase {
+    val (quantity, pieceCost, id) = line.split(" ", limit = 3)
+    return UsedPurchase(id, quantity.toInt(), pieceCost.ifEmpty { null }?.toBigDecimal())
+}
 
 private fun ListingRow.toListing() = Listing(
     id = id,
@@ -127,8 +134,8 @@ private fun ListingRow.toListing() = Listing(
     createdAt = Instant.ofEpochSecond(createdAtEpochSecond),
     photos = if (photos.isEmpty()) emptyList() else photos.split("\n"),
     status = ListingStatus.fromJson(status),
-    purchaseId = purchaseId,
-    cost = cost?.toBigDecimal(),
+    purchases = if (purchases.isEmpty()) emptyList() else purchases.split("\n").map(::usedPurchase),
+    otherCost = otherCost?.toBigDecimal(),
     sale = saleDate?.let { date ->
         Sale(
             date = LocalDate.parse(date),

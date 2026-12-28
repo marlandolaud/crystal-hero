@@ -35,11 +35,11 @@ class PieceCostChangeTest {
 
     @Test
     fun `a new piece cost goes to every listing made from the purchase, sold ones included, and no other`() {
-        val pendant = create(ListingForm("Quartz pendant", purchaseId = "p1q2"))
-        val necklace = create(ListingForm("Quartz necklace", purchaseId = "p1q2"))
+        val pendant = create(ListingForm("Quartz pendant", purchases = listOf(PickedPurchase("p1q2"))))
+        val necklace = create(ListingForm("Quartz necklace", purchases = listOf(PickedPurchase("p1q2"))))
         listings.markSold(necklace.id, sale)
-        val amethyst = create(ListingForm("Amethyst ring", purchaseId = "r3s4"))
-        val typed = create(ListingForm("Agate slice", cost = "8.00"))
+        val amethyst = create(ListingForm("Amethyst ring", purchases = listOf(PickedPurchase("r3s4"))))
+        val typed = create(ListingForm("Agate slice", otherCost = "8.00"))
 
         val changed = listings.changePieceCost("p1q2", BigDecimal("9.25"))
 
@@ -50,23 +50,23 @@ class PieceCostChangeTest {
         assertEquals(BigDecimal("8.00"), listings.get(typed.id)?.cost)
         assertEquals(
             listOf(BigDecimal("9.25"), BigDecimal("9.25")),
-            index.all().filter { it.purchaseId == "p1q2" }.map { it.cost },
+            index.all().filter { it.purchases.any { used -> used.id == "p1q2" } }.map { it.cost },
         )
     }
 
     @Test
     fun `a sold listing keeps its sale when its cost changes`() {
-        val necklace = create(ListingForm("Quartz necklace", purchaseId = "p1q2"))
+        val necklace = create(ListingForm("Quartz necklace", purchases = listOf(PickedPurchase("p1q2"))))
         val sold = (listings.markSold(necklace.id, sale) as SaleResult.Saved).listing
 
         listings.changePieceCost("p1q2", BigDecimal("9.25"))
 
-        assertEquals(sold.copy(cost = BigDecimal("9.25")), listings.get(necklace.id))
+        assertEquals(sold.copy(purchases = listOf(UsedPurchase("p1q2", 1, BigDecimal("9.25")))), listings.get(necklace.id))
     }
 
     @Test
     fun `the same piece cost changes no listing`() {
-        create(ListingForm("Quartz pendant", purchaseId = "p1q2"))
+        create(ListingForm("Quartz pendant", purchases = listOf(PickedPurchase("p1q2"))))
         val before = root.walk().first { it.name == LISTING_JSON }.lastModified()
 
         assertEquals(0, listings.changePieceCost("p1q2", BigDecimal("8.0")))
@@ -75,7 +75,7 @@ class PieceCostChangeTest {
 
     @Test
     fun `the profit on Money follows a sold listing's new cost`() {
-        val necklace = create(ListingForm("Quartz necklace", purchaseId = "p1q2"))
+        val necklace = create(ListingForm("Quartz necklace", purchases = listOf(PickedPurchase("p1q2"))))
         listings.markSold(necklace.id, sale)
         assertEquals("$19.00", listings.moneyTotals(2026).profit)
 

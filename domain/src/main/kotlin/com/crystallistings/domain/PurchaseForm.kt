@@ -178,6 +178,13 @@ fun madeFromPurchase(listings: Int): String? = when (listings) {
     else -> "$listings listings are made from this purchase"
 }
 
+/** "7 pieces are used in 2 listings", or as [madeFromPurchase] says it when each uses one; null for no listings. */
+fun piecesUsed(listings: Int, pieces: Int): String? = when {
+    pieces == listings -> madeFromPurchase(listings)
+    listings == 1 -> "$pieces pieces are used in 1 listing"
+    else -> "$pieces pieces are used in $listings listings"
+}
+
 /** [amount] as the screens show money: $1,284.50. */
 fun dollars(amount: BigDecimal): String =
     "$" + DecimalFormat("#,##0.00", DecimalFormatSymbols(Locale.US)).format(amount.setScale(2, RoundingMode.HALF_UP))

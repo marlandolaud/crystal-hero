@@ -16,6 +16,10 @@ _Avoid_: Unit cost, item cost
 What she typed that a listing cost her beyond the pieces it uses, such as a one-off crystal.
 _Avoid_: Extra cost, typed cost
 
+**Listing cost**:
+What a listing cost her in all: the piece costs of every piece it uses, plus its other cost. Not known while any of those piece costs isn't.
+_Avoid_: Item cost, partial cost
+
 **Sales tax rate**:
 The percentage she sets once and uses to work out a bulk purchase's sales tax from its item cost, when she asks for it. The purchase keeps the amount, not the rate.
 _Avoid_: Tax percentage, VAT

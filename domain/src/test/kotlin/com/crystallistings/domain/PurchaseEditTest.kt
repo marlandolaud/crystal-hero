@@ -85,7 +85,7 @@ class PurchaseEditTest {
     fun `fewer pieces than the listings made from it is refused, saying how many there are`() {
         val before = saved()
 
-        val result = purchases().update("p1q2", quartz.copy(pieces = "2"), linked = 3)
+        val result = purchases().update("p1q2", quartz.copy(pieces = "2"), madeFrom = List(3) { MadeFrom("Quartz $it") })
 
         assertEquals(
             PurchaseResult.Invalid(PurchaseErrors(pieces = "3 listings are made from this purchase, so it needs at least 3 pieces")),
@@ -98,7 +98,7 @@ class PurchaseEditTest {
     fun `as many pieces as the listings made from it is fine`() {
         saved()
 
-        val result = purchases().update("p1q2", quartz.copy(pieces = "3"), linked = 3)
+        val result = purchases().update("p1q2", quartz.copy(pieces = "3"), madeFrom = List(3) { MadeFrom("Quartz $it") })
 
         assertEquals(3, (result as PurchaseResult.Saved).purchase.pieces)
     }

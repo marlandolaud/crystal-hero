@@ -73,6 +73,26 @@ class PurchaseRebuildTest {
     }
 
     @Test
+    fun `a listing made from several purchases comes back linked to each, beside one in the old form`() {
+        quartzOnShare()
+        listingMadeFromQuartz()
+        remote.files["2026/2026-12-02_bracelet_c3d4/listing.json"] = """
+            {"id": "c3d4", "title": "Bracelet", "description": "", "price": 24, "createdAt": "2026-12-02T17:00:00Z",
+             "photos": [], "status": "uploaded", "otherCost": 1.00, "cost": 57.00,
+             "purchases": [{"id": "p1q2", "quantity": 6, "pieceCost": 9.00}, {"id": "x9y8", "quantity": 1, "pieceCost": 2.00}]}
+        """.trimIndent().encodeToByteArray()
+
+        rebuild.rebuild(remote, thumbnail)
+
+        assertEquals(
+            mapOf("p1q2" to listOf(MadeFrom("Bracelet", 6), MadeFrom("Quartz point")), "x9y8" to listOf(MadeFrom("Bracelet"))),
+            listings.madeFrom(),
+        )
+        assertEquals("Alibaba · Nov 28 · $9.00 each · 23 left", purchases.summaries(listings.madeFrom()).single().meta)
+        assertEquals(BigDecimal("57.00"), listings.get("c3d4")?.cost)
+    }
+
+    @Test
     fun `what came back is counted apart from listings`() {
         quartzOnShare()
         listingMadeFromQuartz()

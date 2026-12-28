@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.crystallistings.domain.ListingForm
+import com.crystallistings.domain.PickedPurchase
 import com.crystallistings.domain.Purchase
 import com.crystallistings.domain.PurchaseForm
 import com.crystallistings.domain.PurchaseResult
@@ -81,7 +82,7 @@ class EditPurchaseFlowTest {
     private fun listingFrom(purchase: Purchase, title: String, sold: Boolean = false): String {
         val listings = app.listings
         return offMain {
-            val id = (listings.create(ListingForm(title, purchaseId = purchase.id)) as SaveResult.Saved).listing.id
+            val id = (listings.create(ListingForm(title, purchases = listOf(PickedPurchase(purchase.id)))) as SaveResult.Saved).listing.id
             if (sold) listings.markSold(id, SaleForm(date = "2026-12-20", price = "30"))
             id
         }
@@ -170,6 +171,20 @@ class EditPurchaseFlowTest {
 
         waitFor("2 listings are made from this purchase, so it needs at least 2 pieces").assertIsDisplayed()
         assertEquals(purchase, app.purchases.get(purchase.id))
+    }
+
+    @Test
+    fun aListingUsingSeveralPiecesIsCountedByPieces() {
+        val purchase = logPurchase()
+        val listings = app.listings
+        offMain { listings.create(ListingForm("Beaded bracelet", purchases = listOf(PickedPurchase(purchase.id, 6)))) }
+        openPurchase()
+        waitFor("6 pieces are used in 1 listing").performScrollTo().assertIsDisplayed()
+
+        retype("Pieces", "5")
+        save()
+
+        waitFor("6 pieces are used in 1 listing, so it needs at least 6 pieces").assertIsDisplayed()
     }
 
     @Test

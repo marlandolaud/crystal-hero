@@ -8,6 +8,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonUnquotedLiteral
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -32,7 +34,9 @@ internal object ListingJson {
             put("photos", JsonArray(listing.photos.map(::JsonPrimitive)))
             put("status", JsonPrimitive(listing.status.json))
             listing.uploadedAt?.let { put("uploadedAt", JsonPrimitive(it.toString())) }
-            listing.purchaseId?.let { put("purchase", JsonPrimitive(it)) }
+            if (listing.purchases.isNotEmpty()) put("purchases", JsonArray(listing.purchases.map(::encodeUsed)))
+            listing.otherCost?.let { put("otherCost", money(it)) }
+            // The total, for reading the record without the app: worked out again when it is read back.
             listing.cost?.let { put("cost", money(it)) }
             listing.sale?.let { put("sale", encodeSale(it)) }
         },
@@ -43,6 +47,10 @@ internal object ListingJson {
         fun string(key: String) = obj.getValue(key).jsonPrimitive.content
         // Absent from listings saved before they could have a cost.
         fun optional(key: String) = obj[key]?.takeIf { it != JsonNull }?.jsonPrimitive?.content
+        val cost = optional("cost")?.toBigDecimal()
+        // Before a listing could use several purchases it had one piece of one (`purchase`), or a cost she typed.
+        val oldPurchase = optional("purchase")?.let { UsedPurchase(it, 1, cost) }
+        val purchases = obj["purchases"]?.jsonArray?.map { decodeUsed(it.jsonObject) } ?: listOfNotNull(oldPurchase)
         return Listing(
             id = string("id"),
             title = string("title"),
@@ -52,13 +60,26 @@ internal object ListingJson {
             photos = obj.getValue("photos").jsonArray.map { it.jsonPrimitive.content },
             status = ListingStatus.fromJson(string("status")),
             uploadedAt = obj["uploadedAt"]?.let { Instant.parse(it.jsonPrimitive.content) },
-            purchaseId = optional("purchase"),
-            cost = optional("cost")?.toBigDecimal(),
+            purchases = purchases,
+            // With no purchases the whole cost is what she typed, in either form.
+            otherCost = if (purchases.isEmpty()) cost else optional("otherCost")?.toBigDecimal(),
             sale = obj["sale"]?.takeIf { it != JsonNull }?.jsonObject?.let(::decodeSale),
         )
     }
 
     private fun money(amount: BigDecimal) = JsonUnquotedLiteral(amount.toPlainString())
+
+    private fun encodeUsed(used: UsedPurchase) = buildJsonObject {
+        put("id", JsonPrimitive(used.id))
+        put("quantity", JsonPrimitive(used.quantity))
+        put("pieceCost", used.pieceCost?.let(::money) ?: JsonNull)
+    }
+
+    private fun decodeUsed(obj: JsonObject) = UsedPurchase(
+        id = obj.getValue("id").jsonPrimitive.content,
+        quantity = obj.getValue("quantity").jsonPrimitive.int,
+        pieceCost = obj.getValue("pieceCost").jsonPrimitive.contentOrNull?.toBigDecimal(),
+    )
 
     private fun encodeSale(sale: Sale) = buildJsonObject {
         put("date", JsonPrimitive(sale.date.toString()))

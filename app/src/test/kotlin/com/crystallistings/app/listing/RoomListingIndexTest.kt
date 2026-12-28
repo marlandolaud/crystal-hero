@@ -8,6 +8,7 @@ import com.crystallistings.domain.Listing
 import com.crystallistings.domain.ListingStatus
 import com.crystallistings.domain.Platform
 import com.crystallistings.domain.Sale
+import com.crystallistings.domain.UsedPurchase
 import java.time.LocalDate
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -56,12 +57,28 @@ class RoomListingIndexTest {
 
     @Test
     fun keepsTheBulkPurchaseAListingIsFromAndItsCostExactly() {
-        val linked = quartz.copy(purchaseId = "p1q2", cost = BigDecimal("8.00"))
-        val typed = citrine.copy(cost = BigDecimal("6.5"))
+        val linked = quartz.copy(purchases = listOf(UsedPurchase("p1q2", 1, BigDecimal("8.00"))))
+        val typed = citrine.copy(otherCost = BigDecimal("6.5"))
         index.put(linked)
         index.put(typed)
 
         assertEquals(setOf(linked, typed), index.all().toSet())
+    }
+
+    @Test
+    fun keepsEveryPurchaseAListingUsesInOrderWithQuantitiesAndPieceCosts() {
+        val several = quartz.copy(
+            purchases = listOf(
+                UsedPurchase("p1q2", 6, BigDecimal("8.00")),
+                UsedPurchase("from another phone", 1, null),
+                UsedPurchase("c3d4", 100, BigDecimal("0.2")),
+            ),
+            otherCost = BigDecimal("1.50"),
+        )
+        index.replaceAll(listOf(several, citrine))
+
+        assertEquals(setOf(several, citrine), index.all().toSet())
+        assertEquals(listOf(several), index.search("quartz"))
     }
 
     @Test

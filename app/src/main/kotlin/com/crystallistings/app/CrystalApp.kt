@@ -50,7 +50,9 @@ import com.crystallistings.domain.PurchaseChoice
 import com.crystallistings.domain.PurchaseErrors
 import com.crystallistings.domain.PurchaseForm
 import com.crystallistings.domain.PurchaseResult
-import com.crystallistings.domain.madeFromPurchase
+import com.crystallistings.domain.piecesUsed
+import com.crystallistings.domain.PickedPurchase
+import com.crystallistings.domain.UsedPurchase
 import com.crystallistings.domain.pieceCostNotice
 import com.crystallistings.domain.Sale
 import com.crystallistings.domain.SaleErrors
@@ -167,7 +169,7 @@ fun CrystalApp(viewModel: ListingsViewModel) {
             // Its own, kept with this screen: nothing on Money needs to hear of it.
             val money = moneyViewModel(entry)
             AddPurchaseRoute(money, back = "Back to listing", onDone = { saved ->
-                // Back to the listing, which picks it.
+                // Back to the listing, which adds it.
                 saved?.let { nav.previousBackStackEntry?.savedStateHandle?.set(NEW_PURCHASE, it) }
                 nav.popBackStack()
             })
@@ -289,6 +291,7 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                     onNewPurchase = { nav.navigate(NEW_PURCHASE_FOR_LISTING) },
                     id,
                     it.toForm(),
+                    savedPurchases = it.purchases,
                     status = inFlight?.label ?: it.statusLabel,
                     photos = photos,
                     onDone = { nav.popBackStack() },
@@ -417,12 +420,14 @@ private fun ListingFormRoute(
     viewModel: ListingsViewModel,
     /** This screen's place in the back stack's saved state, where New bulk purchase leaves the purchase it logged. */
     handle: SavedStateHandle,
-    /** Opens Add purchase, to log the purchase this listing is from without leaving it. */
+    /** Opens Add purchase, to log a purchase this listing uses without leaving it. */
     onNewPurchase: () -> Unit,
     id: String?,
     initial: ListingForm,
     status: String?,
     photos: List<File>,
+    /** The purchases it uses as saved; none for a new listing. */
+    savedPurchases: List<UsedPurchase> = emptyList(),
     onDone: () -> Unit,
     onTakePhotos: (id: String) -> Unit,
     onMovePhoto: (File, Int) -> Unit = { _, _ -> },
@@ -458,13 +463,13 @@ private fun ListingFormRoute(
     var errors by remember { mutableStateOf(FormErrors()) }
     var saving by remember { mutableStateOf(false) }
     val logged by handle.getStateFlow<String?>(NEW_PURCHASE, null).collectAsState()
-    var purchases by remember { mutableStateOf(emptyList<PurchaseChoice>()) }
+    var purchases by remember { mutableStateOf<List<PurchaseChoice>?>(null) }
     var newPurchase by remember { mutableStateOf<String?>(null) }
-    // Read on opening, and again with the purchase she just logged in it, which is then picked (once: taken out of
+    // Read on opening, and again with the purchase she just logged in it, which is then added (once: taken out of
     // the saved state, so it doesn't undo a later pick when the screen is rebuilt).
     LaunchedEffect(logged) {
         withContext(Dispatchers.Main.immediate) {
-            purchases = viewModel.purchaseChoices(linkedTo = initial.purchaseId)
+            purchases = viewModel.purchaseChoices(id)
             if (logged != null) {
                 newPurchase = logged
                 handle[NEW_PURCHASE] = null
@@ -515,6 +520,7 @@ private fun ListingFormRoute(
         downloadFailed = downloadFailed,
         snackbar = snackbar,
         purchases = purchases,
+        savedPurchases = savedPurchases,
         onNewPurchase = onNewPurchase,
         newPurchase = newPurchase,
         // What she typed is saved first, so the sale is asked for with the price and cost she sees.
@@ -597,7 +603,13 @@ private fun Sale.toForm() = SaleForm(
 )
 
 private fun Listing.toForm() =
-    ListingForm(title, description, price?.toPlainString().orEmpty(), purchaseId, cost?.toPlainString().orEmpty())
+    ListingForm(
+        title,
+        description,
+        price?.toPlainString().orEmpty(),
+        purchases.map { PickedPurchase(it.id, it.quantity) },
+        otherCost?.toPlainString().orEmpty(),
+    )
 
 /** The Money screens' view model, kept with the Money screen's place in the back stack ([owner]). */
 @Composable
@@ -612,7 +624,7 @@ private fun moneyViewModel(owner: ViewModelStoreOwner): MoneyViewModel {
             makeReport = app.yearEndReports::make,
             sendReport = app.sendReport::send,
             sendPurchase = app.sendPurchase::send,
-            listingsFrom = { id -> app.listings.all().filter { it.purchaseId == id } },
+            listingsFrom = { id -> app.listings.all().filter { listing -> listing.purchases.any { it.id == id } } },
             changePieceCost = app.listings::changePieceCost,
         ) }
 }
@@ -720,7 +732,7 @@ private fun EditPurchaseRoute(viewModel: MoneyViewModel, id: String, onDone: () 
         errors = errors,
         receipt = picked ?: shown.receipt?.takeUnless { removed }?.let(Uri::fromFile),
         problem = problem,
-        piecesHint = madeFromPurchase(shown.linked),
+        piecesHint = piecesUsed(shown.linked, shown.pieces),
         notice = { form -> pieceCostNotice(form, shown.purchase, shown.linked, shown.sold) },
         onPickReceipt = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         onRemoveReceipt = {

@@ -1,5 +1,5 @@
 # A used-up bulk purchase: once its one piece has a listing, a new listing's From bulk purchase doesn't offer it,
-# but the listing made from it still shows it as picked, with none left.
+# but the listing made from it still has it.
 appId: com.crystallistings.app
 ---
 - launchApp:
@@ -33,11 +33,11 @@ appId: com.crystallistings.app
 - inputText: "1"
 - hideKeyboard
 - tapOn: "Save"
-- assertVisible: "Quartz point, 1 pc · Alibaba · .* \\(1 left\\)"
+- assertVisible: "Quartz point, 1 pc"
 - tapOn: "Save"
 - assertVisible: "Quartz necklace"
-# A new listing, from a second purchase logged from it. The first purchase's one piece is taken, so it isn't
-# offered; the second, with pieces left, is (and shows the choices have loaded).
+# A new listing, from a second purchase logged from it, then taken out again. The first purchase's one piece is
+# taken, so it isn't offered; the second, with pieces left, is (and shows the choices have loaded).
 - tapOn: "New listing"
 - tapOn: "Title"
 - inputText: "Amethyst ring"
@@ -60,13 +60,15 @@ appId: com.crystallistings.app
 - inputText: "5"
 - hideKeyboard
 - tapOn: "Save"
-- tapOn: "Amethyst tumbles, 5 pcs · Alibaba · .* \\(5 left\\)"
+- tapOn: "Remove Amethyst tumbles, 5 pcs"
+- tapOn: "From bulk purchase"
+- assertVisible: "Amethyst tumbles, 5 pcs · Alibaba · .* \\(5 left\\)"
 - assertVisible: ".*New bulk purchase…"
 - assertNotVisible: "Quartz point, 1 pc.*"
 # Closes the menu, then leaves the listing unsaved.
 - back
 - tapOn: "Back"
-# The listing made from it still has it picked.
+# The listing made from it still has it.
 - tapOn: "Quartz necklace"
-- assertVisible: "Quartz point, 1 pc · Alibaba · .* \\(0 left\\)"
-- assertVisible: "\\$12.00"
+- assertVisible: "Quartz point, 1 pc"
+- assertVisible: "\\$12.00 each"

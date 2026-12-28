@@ -1,4 +1,4 @@
-# Linking a listing to a bulk purchase: New bulk purchase logs one from the listing and comes back with it picked
+# Linking a listing to a bulk purchase: New bulk purchase logs one from the listing and comes back with it added
 # and its piece cost shown, and Money then lists the listing under the purchase with one piece fewer left.
 appId: com.crystallistings.app
 ---
@@ -33,9 +33,8 @@ appId: com.crystallistings.app
 - inputText: "30"
 - hideKeyboard
 - tapOn: "Save"
-- assertVisible: "Quartz points, 30 pcs · Alibaba · .* \\(30 left\\)"
-- assertVisible: "Cost \\(from purchase\\)"
-- assertVisible: "\\$8.00"
+- assertVisible: "Quartz points, 30 pcs"
+- assertVisible: "\\$8.00 each"
 - tapOn: "Save"
 - assertVisible: "Quartz necklace"
 - tapOn: "Money and profit"

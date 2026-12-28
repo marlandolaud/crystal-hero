@@ -1,0 +1,75 @@
+# A listing made from several bulk purchases: she logs pendants and chains on Money, adds one pendant and two chains to
+# a listing, sees the total, and Money then has that many fewer pieces left of each.
+appId: com.crystallistings.app
+---
+- launchApp:
+    clearState: true
+# Slow emulators sometimes show a system "isn't responding" dialog for another app
+# (often the launcher) over ours. Close it if it's there; it isn't part of this app.
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Close app"
+- tapOn: "Money and profit"
+- tapOn: "Add purchase"
+- tapOn: "Name"
+- inputText: "Pendants"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Item cost"
+    centerElement: true
+- tapOn: "Item cost"
+- inputText: "80"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Pieces"
+    centerElement: true
+- tapOn: "Pieces"
+- inputText: "10"
+- hideKeyboard
+- tapOn: "Save"
+- assertVisible: "Pendants, 10 pcs"
+- tapOn: "Add purchase"
+- tapOn: "Name"
+- inputText: "Chains"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Item cost"
+    centerElement: true
+- tapOn: "Item cost"
+- inputText: "15"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Pieces"
+    centerElement: true
+- tapOn: "Pieces"
+- inputText: "10"
+- hideKeyboard
+- tapOn: "Save"
+- assertVisible: "Chains, 10 pcs"
+- tapOn: "Back to listings"
+- tapOn: "New listing"
+- tapOn: "Title"
+- inputText: "Quartz pendant"
+- hideKeyboard
+- tapOn: "From bulk purchase"
+- tapOn: "Pendants, 10 pcs · Alibaba · .* \\(10 left\\)"
+- assertVisible: "\\$8.00 each"
+- tapOn: "From bulk purchase"
+- assertNotVisible: "Pendants, 10 pcs · Alibaba.*"
+- tapOn: "Chains, 10 pcs · Alibaba · .* \\(10 left\\)"
+- assertVisible: "\\$1.50 each"
+- tapOn: "One more of Chains, 10 pcs"
+- scrollUntilVisible:
+    element: "\\$11.00"
+    centerElement: true
+- assertVisible: "\\$11.00"
+- tapOn: "Save"
+- assertVisible: "Quartz pendant"
+- tapOn: "Money and profit"
+- scrollUntilVisible:
+    element: "Alibaba · .* · \\$8.00 each · 9 left"
+- assertVisible: "Alibaba · .* · \\$1.50 each · 8 left"
+- assertVisible: "Listed: Quartz pendant ×2"
+- assertVisible: "Listed: Quartz pendant"

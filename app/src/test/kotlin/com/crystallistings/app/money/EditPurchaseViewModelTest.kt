@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.crystallistings.domain.Listing
 import com.crystallistings.domain.ListingStatus
+import com.crystallistings.domain.MadeFrom
 import com.crystallistings.domain.Platform
 import com.crystallistings.domain.PurchaseErrors
 import com.crystallistings.domain.PurchaseForm
@@ -11,6 +12,7 @@ import com.crystallistings.domain.PurchaseResult
 import com.crystallistings.domain.Purchases
 import com.crystallistings.domain.Receipt
 import com.crystallistings.domain.Sale
+import com.crystallistings.domain.UsedPurchase
 import com.crystallistings.domain.moneyTotals
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -48,20 +50,20 @@ class EditPurchaseViewModelTest {
         createdAt = Instant.parse("2026-12-01T12:00:00Z"),
         photos = emptyList(),
         status = ListingStatus.Draft,
-        purchaseId = "linked",
-        cost = BigDecimal("8.00"),
+        purchases = listOf(UsedPurchase("linked", 1, BigDecimal("8.00"))),
         sale = if (sold) Sale(LocalDate.parse("2026-12-10"), Platform.Depop, BigDecimal("30"), BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO) else null,
     )
 
     private val queued = mutableListOf<String>()
     private val costChanges = mutableListOf<Pair<String, BigDecimal>>()
     private var made = listOf(listing("a1b2"), listing("c3d4", sold = true))
+    private var piecesEach = 1
     private val receipts = mutableMapOf<Uri, String>()
 
     private fun money() = MoneyViewModel(
         purchases,
         receiptFrom = { uri -> Receipt("jpg") { it.writeText(receipts.getValue(uri)) } },
-        madeFrom = { purchases.all().associate { it.id to made.map { listing -> listing.title } } },
+        madeFrom = { purchases.all().associate { it.id to made.map { listing -> MadeFrom(listing.title, piecesEach) } } },
         years = { listOf(2026) },
         totals = { year -> moneyTotals(emptyList(), year, LocalDate.parse("2026-12-22"), ZoneOffset.UTC).copy(profit = "${costChanges.size} changes") },
         sendPurchase = { queued += it; true },
@@ -141,6 +143,18 @@ class EditPurchaseViewModelTest {
         assertEquals(emptyList<String>(), queued)
         assertEquals(emptyList<Any>(), costChanges)
         assertEquals(purchase, purchases.get(purchase.id))
+    }
+
+    @Test
+    fun listingsUsingSeveralPiecesEachAreCountedByPiecesToo() = runBlocking {
+        val purchase = saved()
+        piecesEach = 3
+
+        assertEquals(PurchaseEditing(purchase, linked = 2, sold = 1, pieces = 6), money().editing(purchase.id))
+        assertEquals(
+            PurchaseResult.Invalid(PurchaseErrors(pieces = "6 pieces are used in 2 listings, so it needs at least 6 pieces")),
+            money().update(purchase.id, form.copy(pieces = "5"), picked = null, removed = false),
+        )
     }
 
     @Test

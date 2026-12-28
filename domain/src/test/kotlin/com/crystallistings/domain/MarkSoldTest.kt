@@ -46,7 +46,7 @@ class MarkSoldTest {
         shippingPaid = "",
     )
 
-    private fun created(form: ListingForm = ListingForm("Quartz necklace", purchaseId = "p1q2")) =
+    private fun created(form: ListingForm = ListingForm("Quartz necklace", purchases = listOf(PickedPurchase("p1q2")))) =
         (listings.create(form) as SaveResult.Saved).listing
 
     private fun sold(result: SaleResult) = (result as SaleResult.Saved).listing
@@ -154,7 +154,7 @@ class MarkSoldTest {
         val listing = created()
         listings.markSold(listing.id, depopSale)
 
-        val saved = (listings.update(listing.id, ListingForm("Quartz pendant", purchaseId = "p1q2")) as SaveResult.Saved).listing
+        val saved = (listings.update(listing.id, ListingForm("Quartz pendant", purchases = listOf(PickedPurchase("p1q2")))) as SaveResult.Saved).listing
 
         assertEquals(Platform.Depop, saved.sale?.platform)
     }
@@ -201,7 +201,7 @@ class MarkSoldTest {
     @Test
     fun `a deleted listing gives its piece back to its purchase`() {
         val listing = created()
-        assertEquals(mapOf("p1q2" to listOf("Quartz necklace")), listings.madeFrom())
+        assertEquals(mapOf("p1q2" to listOf(MadeFrom("Quartz necklace"))), listings.madeFrom())
 
         listings.delete(listing.id)
 
@@ -232,7 +232,7 @@ class MarkSoldTest {
     @Test
     fun `the money totals count the sales and unsold stock of the listings on the phone`() {
         val sold = created()
-        created(ListingForm("Amethyst cluster", purchaseId = "p1q2"))
+        created(ListingForm("Amethyst cluster", purchases = listOf(PickedPurchase("p1q2"))))
         listings.markSold(sold.id, depopSale)
 
         val totals = listings.moneyTotals(2026)

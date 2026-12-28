@@ -31,7 +31,7 @@ class MarkSoldDeviceTest {
     private val oneListing = object : ExternalResource() {
         override fun before() {
             clear()
-            app.listings.create(ListingForm("Quartz necklace", price = "24", cost = "8"))
+            app.listings.create(ListingForm("Quartz necklace", price = "24", otherCost = "8"))
         }
 
         override fun after() = clear()

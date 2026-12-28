@@ -35,7 +35,7 @@ data class Sale(
     /** What she was paid: sale price + shipping charged − platform fees − shipping paid. */
     val netPayout: BigDecimal get() = price + shippingCharged - fees - shippingPaid
 
-    /** Net payout less what the piece [cost] her; null when the listing has no cost. */
+    /** Net payout less what the listing [cost] her; null when the listing has no cost. */
     fun profit(cost: BigDecimal?): BigDecimal? = cost?.let { netPayout - it }
 }
 

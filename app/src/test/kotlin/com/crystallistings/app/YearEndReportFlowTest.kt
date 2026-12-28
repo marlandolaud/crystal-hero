@@ -76,7 +76,7 @@ class YearEndReportFlowTest {
     private fun <T> onWorkerThread(block: () -> T): T = Executors.newSingleThreadExecutor().submit(block).get()
 
     private fun sell(title: String, cost: String, sale: SaleForm) = onWorkerThread {
-        val id = (app.listings.create(ListingForm(title, cost = cost)) as SaveResult.Saved).listing.id
+        val id = (app.listings.create(ListingForm(title, otherCost = cost)) as SaveResult.Saved).listing.id
         app.listings.markSold(id, sale)
     }
 

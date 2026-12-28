@@ -34,9 +34,9 @@ class MoneyTotalsDeviceTest {
     private val sales = object : ExternalResource() {
         override fun before() {
             clear()
-            sold(ListingForm("Quartz necklace", cost = "8"), SaleForm("$thisYear-01-01", Platform.Depop, "24", fees = "3"))
-            sold(ListingForm("Geode", cost = "15.50"), SaleForm("$lastYear-06-15", Platform.Etsy, "40"))
-            app.listings.create(ListingForm("Amethyst ring", cost = "6"))
+            sold(ListingForm("Quartz necklace", otherCost = "8"), SaleForm("$thisYear-01-01", Platform.Depop, "24", fees = "3"))
+            sold(ListingForm("Geode", otherCost = "15.50"), SaleForm("$lastYear-06-15", Platform.Etsy, "40"))
+            app.listings.create(ListingForm("Amethyst ring", otherCost = "6"))
         }
 
         override fun after() = clear()

@@ -21,7 +21,7 @@ class MoneyTotalsTest {
         cost: String?,
         sale: Sale? = null,
         created: String = "2026-01-05T12:00:00Z",
-        purchaseId: String? = "p1",
+        fromPurchase: Boolean = true,
     ) = Listing(
         id = id,
         title = "Listing $id",
@@ -30,8 +30,8 @@ class MoneyTotalsTest {
         createdAt = Instant.parse(created),
         photos = emptyList(),
         status = ListingStatus.Draft,
-        purchaseId = purchaseId,
-        cost = cost?.let(::BigDecimal),
+        purchases = if (fromPurchase) listOf(UsedPurchase("p1", 1, cost?.let(::BigDecimal))) else emptyList(),
+        otherCost = if (fromPurchase) null else cost?.let(::BigDecimal),
         sale = sale,
     )
 
@@ -55,7 +55,7 @@ class MoneyTotalsTest {
         listing("d", "10.00", sale("2025-12-30", Platform.Ebay, "50.00", fees = "6.50"), created = "2025-06-01T12:00:00Z"),
         listing("e", "8.00"),
         listing("f", "15.50"),
-        listing("g", null, purchaseId = null),
+        listing("g", null, fromPurchase = false),
     )
 
     private val totals = moneyTotals(seeded, year = 2026, today = today, zone = zone)
@@ -212,8 +212,8 @@ class MoneyTotalsTest {
     @Test
     fun `sales with no cost are counted as costing nothing, and she is told profit is too high`() {
         val listings = seeded + listOf(
-            listing("m", null, sale("2026-12-02", Platform.Depop, "10"), purchaseId = null),
-            listing("o", null, sale("2026-12-03", Platform.Depop, "10"), purchaseId = null),
+            listing("m", null, sale("2026-12-02", Platform.Depop, "10"), fromPurchase = false),
+            listing("o", null, sale("2026-12-03", Platform.Depop, "10"), fromPurchase = false),
         )
         val totals = moneyTotals(listings, 2026, today, zone)
 
@@ -224,7 +224,7 @@ class MoneyTotalsTest {
 
     @Test
     fun `one sale with no cost is told in the singular`() {
-        val listings = listOf(listing("m", null, sale("2026-12-02", Platform.Depop, "10"), purchaseId = null))
+        val listings = listOf(listing("m", null, sale("2026-12-02", Platform.Depop, "10"), fromPurchase = false))
 
         assertEquals(
             "1 sale has no cost on the listing, so profit is too high until one is added.",

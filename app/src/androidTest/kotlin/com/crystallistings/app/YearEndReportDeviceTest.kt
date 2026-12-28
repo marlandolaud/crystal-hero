@@ -47,7 +47,7 @@ class YearEndReportDeviceTest {
     private val sale = object : ExternalResource() {
         override fun before() {
             clear()
-            val id = (app.listings.create(ListingForm("Quartz necklace", cost = "8")) as SaveResult.Saved).listing.id
+            val id = (app.listings.create(ListingForm("Quartz necklace", otherCost = "8")) as SaveResult.Saved).listing.id
             app.listings.markSold(id, SaleForm("$thisYear-01-01", Platform.Depop, "24", fees = "3"))
             app.settings.samba = SambaSettings("192.168.1.20", "media", "Crystals", "crystal", "secret")
             app.remoteFiles = { share }

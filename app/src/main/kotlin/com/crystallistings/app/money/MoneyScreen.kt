@@ -371,7 +371,7 @@ private fun PurchaseRow(purchase: PurchaseSummary, onClick: () -> Unit) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(purchase.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             SecondaryLine(purchase.meta)
-            if (purchase.madeFrom.isNotEmpty()) SecondaryLine("Listed: ${purchase.madeFrom.joinToString(", ")}")
+            if (purchase.listed.isNotEmpty()) SecondaryLine("Listed: ${purchase.listed.joinToString(", ")}")
             // In full, over as many lines as it takes, with her line breaks.
             if (purchase.notes.isNotBlank()) SecondaryLine(purchase.notes)
         }

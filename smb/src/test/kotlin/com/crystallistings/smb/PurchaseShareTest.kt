@@ -4,6 +4,8 @@ import com.crystallistings.domain.Listing
 import com.crystallistings.domain.ListingForm
 import com.crystallistings.domain.ListingIndex
 import com.crystallistings.domain.Listings
+import com.crystallistings.domain.MadeFrom
+import com.crystallistings.domain.PickedPurchase
 import com.crystallistings.domain.PurchaseForm
 import com.crystallistings.domain.PurchaseResult
 import com.crystallistings.domain.Purchases
@@ -109,7 +111,7 @@ class PurchaseShareTest {
     fun `a new phone gets the purchase back, override and receipt kept, with the listing made from it linked`() {
         val quartz = quartz()
         val listings = Listings(File(phone, "Crystals"), MemoryIndex(), clock, pieceCost = { purchases.get(it)?.costPerPiece })
-        val made = (listings.create(ListingForm("Quartz point", purchaseId = "p1q2")) as SaveResult.Saved).listing
+        val made = (listings.create(ListingForm("Quartz point", purchases = listOf(PickedPurchase("p1q2")))) as SaveResult.Saved).listing
         purchases.send("p1q2", share.files(settings()))
         ShareUpload(listings, clock).send(made.id, share.files(settings()))
         val newPurchases = Purchases(File(phone, "new-phone/Purchases"), clock)
@@ -122,6 +124,37 @@ class PurchaseShareTest {
         assertEquals(BigDecimal("9.00"), newPurchases.get("p1q2")!!.costPerPiece)
         assertEquals("receipt bytes", newPurchases.receiptFile(quartz)!!.readText())
         assertEquals(listOf("Quartz point"), newPurchases.summaries(newListings.madeFrom()).single().madeFrom)
+    }
+
+    @Test
+    fun `listings saved before and since a listing could use several purchases both come back linked`() {
+        quartz()
+        purchases.send("p1q2", share.files(settings()))
+        fun onShare(folder: String, json: String) = share.files(settings()).run {
+            makeFolders("2026/$folder")
+            write("2026/$folder/listing.json", json.byteInputStream())
+        }
+        onShare(
+            "2026-12-01_ring_a1b2",
+            """{"id": "a1b2", "title": "Ring", "description": "", "price": null, "createdAt": "2026-12-01T17:00:00Z",
+                "photos": [], "status": "uploaded", "purchase": "p1q2", "cost": 9.00}""",
+        )
+        onShare(
+            "2026-12-02_bracelet_c3d4",
+            """{"id": "c3d4", "title": "Bracelet", "description": "", "price": null, "createdAt": "2026-12-02T17:00:00Z",
+                "photos": [], "status": "uploaded", "otherCost": 1.00, "cost": 21.00, "purchases": [
+                {"id": "p1q2", "quantity": 2, "pieceCost": 9.00}, {"id": "x9y8", "quantity": 1, "pieceCost": 2.00}]}""",
+        )
+        val newPurchases = Purchases(File(phone, "new-phone/Purchases"), clock)
+        val newListings = Listings(File(phone, "new-phone/Crystals"), MemoryIndex(), clock)
+
+        ShareRebuild(newListings, newPurchases).rebuild(share.files(settings()), thumbnail = { _, _ -> })
+
+        assertEquals(
+            mapOf("p1q2" to listOf(MadeFrom("Bracelet", 2), MadeFrom("Ring")), "x9y8" to listOf(MadeFrom("Bracelet"))),
+            newListings.madeFrom(),
+        )
+        assertEquals(BigDecimal("9.00") to BigDecimal("21.00"), newListings.get("a1b2")?.cost to newListings.get("c3d4")?.cost)
     }
 
     @Test

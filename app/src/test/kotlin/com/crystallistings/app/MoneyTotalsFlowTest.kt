@@ -11,6 +11,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.crystallistings.domain.ListingForm
+import com.crystallistings.domain.PickedPurchase
 import com.crystallistings.domain.Platform
 import com.crystallistings.domain.PurchaseForm
 import com.crystallistings.domain.PurchaseResult
@@ -68,12 +69,12 @@ class MoneyTotalsFlowTest {
         }
         val newYear = "$thisYear-01-01"
         listing(
-            ListingForm("Quartz point", purchaseId = lot),
+            ListingForm("Quartz point", purchases = listOf(PickedPurchase(lot))),
             SaleForm(newYear, Platform.Depop, "24.00", shippingCharged = "5.50", fees = "3.10", shippingPaid = "4.20"),
         )
-        listing(ListingForm("Geode", cost = "15.50"), SaleForm(newYear, Platform.FacebookMarketplace, "45.00"))
-        listing(ListingForm("Quartz point", purchaseId = lot))
-        listing(ListingForm("Agate slice", cost = "10"), SaleForm("$lastYear-12-30", Platform.Ebay, "50", fees = "6.50"))
+        listing(ListingForm("Geode", otherCost = "15.50"), SaleForm(newYear, Platform.FacebookMarketplace, "45.00"))
+        listing(ListingForm("Quartz point", purchases = listOf(PickedPurchase(lot))))
+        listing(ListingForm("Agate slice", otherCost = "10"), SaleForm("$lastYear-12-30", Platform.Ebay, "50", fees = "6.50"))
     }
 
     private fun openMoney() {

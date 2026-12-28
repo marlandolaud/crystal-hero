@@ -14,13 +14,16 @@ data class Listing(
     val status: ListingStatus,
     /** When every file was verified on the share; null until then. */
     val uploadedAt: Instant? = null,
-    /** The bulk purchase it came from; null when it isn't from one. */
-    val purchaseId: String? = null,
-    /** What it cost her: a piece of [purchaseId], or what she typed; null when she gave no cost. */
-    val cost: BigDecimal? = null,
+    /** The bulk purchases it is made from, with the pieces it uses of each; none when it isn't from one. */
+    val purchases: List<UsedPurchase> = emptyList(),
+    /** What she typed that it cost her beyond [purchases]; null when nothing. */
+    val otherCost: BigDecimal? = null,
     /** What it sold for; null while it is unsold. */
     val sale: Sale? = null,
 ) {
+    /** What it cost her in all: its [purchases] and [otherCost]; null when she gave no cost, or not all of it is known. */
+    val cost: BigDecimal? get() = totalCost(purchases, otherCost)
+
     /** How the screens show where it stands: Sold once sold, wherever it is kept; otherwise where it is kept. */
     val statusLabel: String get() = if (sale != null) SOLD else status.label
 }

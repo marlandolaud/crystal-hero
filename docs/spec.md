@@ -23,7 +23,7 @@ Today the flow is shoot in the stock camera, edit in Google’s editor, post, th
 ## User flow
 
 1. Open the app to the Listings screen and tap **New listing**.
-2. Type a title (“Quartz necklace”) and an optional description and price, and pick the bulk purchase it came from.
+2. Type a title (“Quartz necklace”) and an optional description and price, and pick the bulk purchases it is made from.
 3. Tap **Take photos**. The in-app camera saves each photo or video straight into that listing, with a Photo / Video toggle.
 4. After each shot, the photo opens in the editor for crop and rotate, or she taps **Keep** to skip editing.
 5. Back on the listing, she reorders photos, deletes bad ones, or adds more.
@@ -39,7 +39,7 @@ Six screens. Mock-ups of each are in the companion design.
 | Screen | What it does | Key controls |
 | --- | --- | --- |
 | Listings | All listings, newest first, with cover thumbnail, title, date, photo count and status (On phone / Uploading / On share) | Search bar, status filter, New listing button |
-| New / edit listing | Title, description, price, From bulk purchase dropdown with piece cost; photo and video grid, where tapping a photo opens the editor and tapping a video plays it full screen (tags left off for now) | Take photos, reorder, delete photo, copy icons (title, description, price), Copy images to gallery / Remove images from gallery, Send to share, Remove from phone |
+| New / edit listing | Title, description, price; Made from, with each bulk purchase used, its piece cost and quantity, the other cost and the total cost; photo and video grid, where tapping a photo opens the editor and tapping a video plays it full screen (tags left off for now) | From bulk purchase dropdown, quantity − and +, remove a purchase, Take photos, reorder, delete photo, copy icons (title, description, price), Copy images to gallery / Remove images from gallery, Send to share, Remove from phone |
 | Camera | Full-screen CameraX preview; every shot saves into the current listing | Shutter, flash, flip, Photo / Video toggle, thumbnail of last shot (tap to play a video), Done |
 | Editor | One photo at a time | Crop handles, pinch or double-tap to zoom in (the view only, not the crop), rotate 90°, aspect presets (free, 1:1, 4:5, 3:4), Reset, Save |
 | Settings | Samba connection, storage rules and sales tax rate | Server, share, folder, username, password, Test connection, Remove from phone after upload toggle, Upload only on home Wi-Fi toggle, Sales tax rate |
@@ -76,6 +76,12 @@ Folder name = date, slugged title, and a short id so two listings with the same 
 | photos | string[] | File names in display order |
 | status | enum | draft, uploaded |
 | uploadedAt | ISO date | Set after verified upload |
+| purchases | object[] | Each bulk purchase used: `id`, `quantity` (pieces) and `pieceCost` (null if not known). Left out when there are none |
+| otherCost | number | Optional; what she typed it cost beyond the purchases |
+| cost | number | The total: quantity × piece cost of each purchase, plus the other cost. Left out when there is no cost or not all of it is known |
+| sale | object | Set once sold (see Recording a sale) |
+
+Listings saved before 2026-12-27 have `purchase` (one id, one piece at `cost`) or only `cost` (now the other cost). They still read correctly, and are written in the new form when next saved.
 
 Because the JSON travels with the photos, the share is readable from a laptop too, and the app can rebuild its index from the share if the phone is replaced.
 
@@ -120,16 +126,17 @@ The app records what each bulk purchase cost and what each listing sold for, so 
 
 **Bulk purchases (lots).** She logs each purchase once: date, supplier (Alibaba, eBay or other), item cost, shipping, import duties or customs fees, sales tax, how many pieces (lots run anywhere from about 5 to 30), notes, and a screenshot or photo of the order receipt. The purchase total is the sum of those costs. The app splits the total evenly into a cost per piece, which she can override for pieces worth more or less. A button by Sales tax fills it in from her sales tax rate: item cost × rate, rounded to the cent, with shipping and duties not taxed. She sets the rate once, from the form or in Settings; it stays on the phone. The tax changes only when she taps the button or types, and the purchase keeps the amount, not the rate.
 
-**Linking a listing to its cost.** The listing screen has a “From bulk purchase” dropdown listing her purchases newest first, each with supplier, date and pieces left. Picking one links the listing to that purchase and fills in its piece cost (shown read-only beside the price). The dropdown also offers “Not from a bulk purchase” for one-off buys, where she types the cost, and “New bulk purchase” to log one without leaving the listing. The link works both ways: each purchase on the Money screen lists the listings made from it, and its pieces-left count drops as they’re linked.
+**Linking a listing to its cost.** The listing screen’s “Made from” section lists the bulk purchases the listing uses, any number of them, with how many pieces of each: a pendant, a chain and a piece of bubble wrap, say. Its “From bulk purchase” dropdown adds one, listing her purchases newest first, each with supplier, date and pieces left; used-up ones and ones already added aren’t offered. “New bulk purchase” logs one without leaving the listing. Each row shows its piece cost, a quantity (from 1 up to the pieces available) and what those pieces cost, and can be removed. “Other cost” is what she types for anything else, such as a one-off buy. The total cost shows under them as she types. She can change any of this at any time, including after the listing sold. Supplies are ordinary purchases whose pieces are how many packages she expects from them: a $20.00 roll of bubble wrap for 100 packages is $0.20 each. The link works both ways: each purchase on the Money screen lists the listings made from it (“Beaded bracelet ×6” for six pieces), and its pieces-left count drops by the pieces they use. Editing a purchase so its piece cost changes updates the cost of every listing using it, sold ones too.
 
 **Recording a sale.** Mark as sold asks for: date sold, platform, sale price, shipping charged to the buyer, platform fees, and shipping she paid. The app computes net payout and profit.
 
 | Figure | How it’s computed |
 | --- | --- |
 | Piece cost | Purchase total ÷ pieces (or her override) |
+| Listing cost | Sum of quantity × piece cost over the purchases it uses, plus its other cost; unknown while any piece cost is |
 | Net payout | Sale price + shipping charged − platform fees − shipping paid |
-| Profit | Net payout − piece cost |
-| Unsold inventory value | Sum of piece costs for items not yet sold |
+| Profit | Net payout − listing cost |
+| Unsold inventory value | Sum of listing costs for items not yet sold |
 
 **Profit screen.** Totals for the year to date: gross sales, fees, cost of items sold, profit, plus a breakdown by platform and by month, and the value of unsold stock.
 
