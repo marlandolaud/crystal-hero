@@ -1,10 +1,7 @@
 package com.crystallistings.app
 
 import android.Manifest
-import android.app.Activity
-import android.content.Intent
 import android.content.pm.ActivityInfo
-import android.content.pm.PackageManager
 import android.media.MediaMetadataRetriever
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -31,9 +28,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowMediaMetadataRetriever
 import java.io.File
 
-private const val PERMISSION_NAMES = "android.content.pm.extra.REQUEST_PERMISSIONS_NAMES"
-private const val PERMISSION_RESULTS = "android.content.pm.extra.REQUEST_PERMISSIONS_RESULTS"
-
 /** Integration: recording video into a listing, through the real app, folders and index, with a fake camera. */
 @RunWith(AndroidJUnit4::class)
 class VideoFlowTest {
@@ -49,8 +43,6 @@ class VideoFlowTest {
         app.cameraFactory = { camera }
         shadowOf(app).grantPermissions(Manifest.permission.CAMERA)
     }
-
-    private fun grantMicrophone() = shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
 
     private fun waitFor(text: String, substring: Boolean = false): SemanticsNodeInteraction {
         compose.waitUntil(5_000) { compose.onAllNodes(hasText(text, substring)).fetchSemanticsNodes().isNotEmpty() }
@@ -85,25 +77,8 @@ class VideoFlowTest {
 
     private fun listingFolder() = File(app.filesDir, "Crystals").walk().single { it.name == "listing.json" }.parentFile!!
 
-    /** The permission the app asked for last, answered as if she tapped Allow or Don't allow. */
-    private fun answerMicrophone(granted: Boolean) {
-        val shadow = shadowOf(compose.activity)
-        var request: Intent? = null
-        compose.waitUntil(5_000) {
-            compose.onAllNodes(hasText("Video")).fetchSemanticsNodes()
-            request = shadow.nextStartedActivityForResult?.intent
-            request != null
-        }
-        val asked = request!!.getStringArrayExtra(PERMISSION_NAMES)!!
-        assertEquals(listOf(Manifest.permission.RECORD_AUDIO), asked.toList())
-        if (granted) grantMicrophone()
-        val result = if (granted) PackageManager.PERMISSION_GRANTED else PackageManager.PERMISSION_DENIED
-        shadow.receiveResult(request, Activity.RESULT_OK, Intent().putExtra(PERMISSION_NAMES, asked).putExtra(PERMISSION_RESULTS, intArrayOf(result)))
-    }
-
     @Test
     fun aVideoIsSavedIntoTheListingUnchangedAndListedInListingJson() {
-        grantMicrophone()
         camera.videoBytes = ByteArray(2048) { (it * 3).toByte() }
         videoCameraOnNew()
 
@@ -114,13 +89,12 @@ class VideoFlowTest {
         assertEquals(listOf("01.mp4", "listing.json"), folder.list()!!.sorted())
         assertEquals(camera.videoBytes.toList(), File(folder, "01.mp4").readBytes().toList())
         assertEquals(true, File(folder, "listing.json").readText().contains("\"01.mp4\""))
-        assertEquals(listOf(FakeCamera.Recorded(Lens.Back, VideoQuality.FHD, audio = true)), camera.videos)
+        assertEquals(listOf(FakeCamera.Recorded(Lens.Back, VideoQuality.FHD)), camera.videos)
         compose.onNodeWithContentDescription("Last video").assertIsDisplayed()
     }
 
     @Test
     fun theCameraShowsTheQualityItWillRecordAt() {
-        grantMicrophone()
         videoCameraOnNew()
 
         waitFor("1080p · 30 fps").assertIsDisplayed()
@@ -130,7 +104,6 @@ class VideoFlowTest {
 
     @Test
     fun aPhoneWithout1080pRecordsAtTheNextQualityDownAndSaysSo() {
-        grantMicrophone()
         camera.qualities = setOf(VideoQuality.HD)
         videoCameraOnNew()
 
@@ -143,7 +116,6 @@ class VideoFlowTest {
 
     @Test
     fun theQualityLabelSwitchesTheSettingTo4KAndItIsKept() {
-        grantMicrophone()
         videoCameraOnNew()
 
         waitFor("1080p · 30 fps").performClick()
@@ -159,7 +131,6 @@ class VideoFlowTest {
 
     @Test
     fun the4KSettingOnAPhoneWithout4KRecords1080p() {
-        grantMicrophone()
         camera.qualities = setOf(VideoQuality.FHD, VideoQuality.HD)
         app.videoSettings.quality = VideoQuality.UHD
         videoCameraOnNew()
@@ -169,44 +140,19 @@ class VideoFlowTest {
     }
 
     @Test
-    fun theMicrophoneIsAskedForWhenSwitchingToVideo() {
+    fun switchingToVideoAndRecordingNeverAsksForTheMicrophone() {
         videoCameraOnNew()
 
-        answerMicrophone(granted = true)
-        record()
-
-        waitFor("Saving to this listing · 0 photos, 1 video")
-        assertEquals(true, camera.videos.single().audio)
-    }
-
-    @Test
-    fun aRefusedMicrophoneStillRecordsWithoutSound() {
-        videoCameraOnNew()
-
-        answerMicrophone(granted = false)
-
-        waitFor("No sound: the microphone isn't allowed").assertIsDisplayed()
+        waitFor("1080p · 30 fps")
         record()
         waitFor("Saving to this listing · 0 photos, 1 video")
-        assertEquals(false, camera.videos.single().audio)
-        assertEquals(listOf("01.mp4", "listing.json"), listingFolder().list()!!.sorted())
-    }
-
-    @Test
-    fun theMicrophoneIsAskedForOnlyOncePerVisit() {
-        videoCameraOnNew()
-        answerMicrophone(granted = false)
-
-        compose.onNodeWithText("Photo").performClick()
-        compose.onNodeWithText("Video").performClick()
-        waitForDescription("Start recording")
 
         assertNull(shadowOf(compose.activity).nextStartedActivityForResult)
+        compose.onNodeWithText("No sound", substring = true).assertDoesNotExist()
     }
 
     @Test
     fun aVideoThatCouldntBeRecordedSavesNothing() {
-        grantMicrophone()
         camera.recordingFails = true
         videoCameraOnNew()
 
@@ -219,7 +165,6 @@ class VideoFlowTest {
 
     @Test
     fun aRecordingThatWontStartSavesNothing() {
-        grantMicrophone()
         camera.recordingWontStart = true
         videoCameraOnNew()
 
@@ -232,7 +177,6 @@ class VideoFlowTest {
 
     @Test
     fun aCameraThatCantRecordVideoSaysSo() {
-        grantMicrophone()
         camera.qualities = emptySet()
         videoCameraOnNew()
 
@@ -242,7 +186,6 @@ class VideoFlowTest {
 
     @Test
     fun doneWhileRecordingSavesTheVideoFirst() {
-        grantMicrophone()
         videoCameraOnNew()
         waitForDescription("Start recording").performClick()
         waitForDescription("Stop recording")
@@ -256,7 +199,6 @@ class VideoFlowTest {
 
     @Test
     fun backWhileRecordingSavesTheVideoFirst() {
-        grantMicrophone()
         videoCameraOnNew()
         waitForDescription("Start recording").performClick()
         waitForDescription("Stop recording")
@@ -269,7 +211,6 @@ class VideoFlowTest {
 
     @Test
     fun theScreenDoesntRotateWhileRecordingSoTheClipIsntLost() {
-        grantMicrophone()
         videoCameraOnNew()
 
         waitForDescription("Start recording").performClick()
@@ -283,7 +224,6 @@ class VideoFlowTest {
 
     @Test
     fun theListingShowsTheVideoWithAPlayBadgeAndItsDuration() {
-        grantMicrophone()
         videoCameraOnNew()
         record()
         waitFor("Saving to this listing · 0 photos, 1 video")
@@ -298,7 +238,6 @@ class VideoFlowTest {
 
     @Test
     fun listingsCountTheVideo() {
-        grantMicrophone()
         videoCameraOnNew()
         compose.onNodeWithText("Photo").performClick()
         waitForDescription("Take photo").performClick()

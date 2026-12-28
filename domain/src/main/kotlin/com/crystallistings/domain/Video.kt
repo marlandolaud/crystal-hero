@@ -42,5 +42,12 @@ fun formatDuration(millis: Long): String {
     return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, secs) else "%d:%02d".format(minutes, secs)
 }
 
+/**
+ * How much of a video has played, as the player shows it beside [formatDuration]: the whole seconds of [position],
+ * or all of it at the end.
+ */
+fun formatElapsed(position: Long, duration: Long): String =
+    formatDuration(if (position >= duration) duration else position / MILLIS_PER_SECOND * MILLIS_PER_SECOND)
+
 /** Whether the listing file [name] is a video (an MP4) rather than a photo. */
 fun isVideo(name: String): Boolean = name.endsWith(".${Shot.Video.extension}", ignoreCase = true)

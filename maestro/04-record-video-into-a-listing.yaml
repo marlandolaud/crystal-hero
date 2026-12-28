@@ -1,12 +1,11 @@
-# Recording video into a listing: the camera's Video mode asks for the microphone, records silently if it
-# is refused, shows the quality before recording, and the listing shows the video with its length.
+# Recording video into a listing: the camera's Video mode shows the quality before recording, never asks
+# for the microphone, and the listing shows the video with its length.
 appId: com.crystallistings.app
 ---
 - launchApp:
     clearState: true
     permissions:
       camera: allow
-      microphone: unset
 # Slow emulators sometimes show a system "isn't responding" dialog for another app
 # (often the launcher) over ours. Close it if it's there; it isn't part of this app.
 - runFlow:
@@ -21,9 +20,6 @@ appId: com.crystallistings.app
 - tapOn: "Take photos"
 - assertVisible: "Saving to this listing · 0 photos"
 - tapOn: "Video"
-# The microphone is asked for; refused, video still records, without sound.
-- tapOn: "Don.t allow"
-- assertVisible: "No sound: the microphone isn't allowed"
 - extendedWaitUntil:
     visible: ".*p · 30 fps"
     timeout: 15000

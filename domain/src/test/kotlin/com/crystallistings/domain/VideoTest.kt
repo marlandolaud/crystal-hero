@@ -80,4 +80,20 @@ class VideoTest {
         assertEquals(true, isVideo("06.MP4"))
         assertEquals(false, isVideo("06.jpg"))
     }
+
+    @Test
+    fun `the time played counts whole seconds`() {
+        assertEquals("0:00", formatElapsed(0, 24_000))
+        assertEquals("0:00", formatElapsed(999, 24_000))
+        assertEquals("0:01", formatElapsed(1_000, 24_000))
+        assertEquals("1:05", formatElapsed(65_900, 90_000))
+    }
+
+    @Test
+    fun `at the end the time played is the whole length, as the total shows it`() {
+        assertEquals("0:25", formatElapsed(24_700, 24_700))
+        assertEquals("0:01", formatElapsed(300, 300))
+        assertEquals("0:24", formatElapsed(24_699, 24_700))
+        assertEquals("0:25", formatElapsed(24_900, 24_700))
+    }
 }

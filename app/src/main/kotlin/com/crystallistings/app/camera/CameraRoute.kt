@@ -1,9 +1,6 @@
 package com.crystallistings.app.camera
 
 import android.Manifest
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import androidx.compose.runtime.DisposableEffect
 import android.content.Intent
@@ -46,6 +43,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.mutableLongStateOf
 import com.crystallistings.app.CrystalApplication
 import com.crystallistings.app.ListingsViewModel
+import com.crystallistings.app.findActivity
 import com.crystallistings.domain.VideoQuality
 import com.crystallistings.domain.chooseVideoQuality
 import kotlinx.coroutines.CompletableDeferred
@@ -61,7 +59,7 @@ private enum class Permission { Asking, Granted, Refused }
 /**
  * The camera for listing [id]: asks for camera permission (explaining why if it is refused), then saves
  * each shot into the listing through [viewModel]. [onPhotoTaken] is told of each photo once saved (to open it in
- * the editor); [onDone] goes back to the listing.
+ * the editor); [onPlayVideo] plays the last video, when she taps it; [onDone] goes back to the listing.
  */
 @Composable
 fun CameraRoute(
@@ -71,6 +69,7 @@ fun CameraRoute(
     onDone: () -> Unit,
     videoSettings: VideoSettings = (LocalContext.current.applicationContext as CrystalApplication).videoSettings,
     onPhotoTaken: (File) -> Unit = {},
+    onPlayVideo: (File) -> Unit = {},
 ) {
     val context = LocalContext.current
     fun granted() = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
@@ -89,7 +88,7 @@ fun CameraRoute(
     }
     when (permission) {
         Permission.Asking -> Box(Modifier.fillMaxSize().background(Color.Black))
-        Permission.Granted -> ShootingRoute(viewModel, id, camera, videoSettings, onDone, onPhotoTaken)
+        Permission.Granted -> ShootingRoute(viewModel, id, camera, videoSettings, onDone, onPhotoTaken, onPlayVideo)
         Permission.Refused -> CameraPermissionScreen(
             onAllow = { ask.launch(Manifest.permission.CAMERA) },
             onOpenSettings = {
@@ -110,6 +109,7 @@ private fun ShootingRoute(
     videoSettings: VideoSettings,
     onDone: () -> Unit,
     onPhotoTaken: (File) -> Unit,
+    onPlayVideo: (File) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -130,17 +130,6 @@ private fun ShootingRoute(
         }
     }
     val quality = supported?.let { chooseVideoQuality(setting, it) }
-
-    // Sound: asked for the first time she switches to video on each visit; refused, video records silently.
-    fun micGranted() =
-        ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-    var micAllowed by remember { mutableStateOf(micGranted()) }
-    var askedMic by rememberSaveable { mutableStateOf(false) }
-    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { micAllowed = it }
-    LifecycleResumeEffect(Unit) {
-        micAllowed = micGranted()
-        onPauseOrDispose {}
-    }
 
     // A recording runs until this is completed; null when not recording.
     var stopper by remember { mutableStateOf<CompletableDeferred<Unit>?>(null) }
@@ -164,9 +153,15 @@ private fun ShootingRoute(
     }
 
     LaunchedEffect(id) {
-        listing = viewModel.load(id)
-        // No longer on the phone (removed meanwhile): nothing to save into, so close.
-        if (listing == null) onDone() else lastShot = viewModel.photoFiles(id).lastOrNull()
+        val loaded = viewModel.load(id)
+        if (loaded == null) {
+            // No longer on the phone (removed meanwhile): nothing to save into, so close.
+            onDone()
+        } else {
+            // First, so the last shot is there as soon as the count says so.
+            lastShot = viewModel.photoFiles(id).lastOrNull()
+            listing = loaded
+        }
     }
 
     /** Stops a recording, saving it, then leaves; or just leaves. */
@@ -187,8 +182,8 @@ private fun ShootingRoute(
         if (taken == null) {
             error = failure
         } else {
-            listing = taken
             lastShot = viewModel.photoFiles(id).lastOrNull()
+            listing = taken
         }
     }
 
@@ -218,7 +213,7 @@ private fun ShootingRoute(
                 recording = true
                 shooting = false
             }
-            val taken = viewModel.recordVideo(id, camera, audio = micGranted(), onStarted = onStarted) { stop.await() }
+            val taken = viewModel.recordVideo(id, camera, onStarted = onStarted) { stop.await() }
             recording = false
             stopper = null
             shooting = false
@@ -243,7 +238,6 @@ private fun ShootingRoute(
             noVideo = supported != null && quality == null,
             recording = recording,
             elapsed = elapsed,
-            silent = askedMic && !micAllowed,
         ),
         onShutter = { if (mode == CameraMode.Video) startOrStopRecording() else takePhoto() },
         onFlash = { flash = flash.next() },
@@ -253,25 +247,16 @@ private fun ShootingRoute(
         onMode = { chosen ->
             mode = chosen
             error = null
-            if (chosen == CameraMode.Video && !micAllowed && !askedMic) {
-                askedMic = true
-                askMic.launch(Manifest.permission.RECORD_AUDIO)
-            }
         },
         onQuality = {
             setting = setting.otherSetting()
             videoSettings.quality = setting
         },
+        onPlayLast = { lastShot?.let(onPlayVideo) },
     )
 }
 
 private const val SECOND = 1_000L
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
 
 /** Shown when camera permission was refused: why the app needs it, and how to allow it. */
 @Composable

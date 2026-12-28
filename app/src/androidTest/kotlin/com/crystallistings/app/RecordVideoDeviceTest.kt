@@ -1,12 +1,9 @@
 package com.crystallistings.app
 
 import android.Manifest
-import android.media.CamcorderProfile
-import android.os.Build
-import androidx.test.filters.SdkSuppress
 import android.media.MediaExtractor
-import android.media.MediaRecorder
 import android.media.MediaFormat
+import android.media.MediaMetadataRetriever
 import android.provider.MediaStore
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -33,7 +30,7 @@ import java.io.File
 
 /**
  * UI test on a device or emulator, with the real CameraX camera: a recorded video lands in the listing as an
- * MP4 (H.264, AAC) at the quality the camera said, and not in the gallery.
+ * MP4 (H.264, no sound, no location) at the quality the camera said, and not in the gallery.
  */
 @RunWith(AndroidJUnit4::class)
 class RecordVideoDeviceTest {
@@ -56,7 +53,7 @@ class RecordVideoDeviceTest {
 
     @get:Rule
     val rules: RuleChain = RuleChain
-        .outerRule(GrantPermissionRule.grant(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO))
+        .outerRule(GrantPermissionRule.grant(Manifest.permission.CAMERA))
         .around(clean)
         .around(compose)
 
@@ -78,19 +75,14 @@ class RecordVideoDeviceTest {
         }
     }
 
-    /** The audio MIME type the back camera's camcorder profile for [quality] records with. */
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
-    private fun profileAudioMime(quality: VideoQuality): String {
-        val profileQuality = when (quality) {
-            VideoQuality.UHD -> CamcorderProfile.QUALITY_2160P
-            VideoQuality.FHD -> CamcorderProfile.QUALITY_1080P
-            VideoQuality.HD -> CamcorderProfile.QUALITY_720P
-        }
-        val codec = CamcorderProfile.getAll("0", profileQuality)!!.audioProfiles.first().codec
-        return when (codec) {
-            MediaRecorder.AudioEncoder.AAC -> MediaFormat.MIMETYPE_AUDIO_AAC
-            MediaRecorder.AudioEncoder.AMR_NB -> MediaFormat.MIMETYPE_AUDIO_AMR_NB
-            else -> "audio codec $codec"
+    /** Where the MP4 [file] says it was recorded; null if it doesn't. */
+    private fun locationIn(file: File): String? {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(file.path)
+            return retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_LOCATION)
+        } finally {
+            retriever.release()
         }
     }
 
@@ -112,7 +104,6 @@ class RecordVideoDeviceTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S) // Reads the phone's camcorder profiles.
     fun aVideoIsRecordedIntoTheListingFolderAsAnMp4AtTheQualityShown() {
         val galleryBefore = galleryVideos()
         compose.onNodeWithText("New listing").performClick()
@@ -147,10 +138,9 @@ class RecordVideoDeviceTest {
             assertTrue("$fps fps", fps in 1..30)
         }
         assertEquals(mapOf(VideoQuality.UHD to 2160, VideoQuality.FHD to 1080, VideoQuality.HD to 720)[quality], lines)
-        // Sound is the phone's own camcorder choice for this quality, never re-encoded: AAC on phones, while the
-        // emulator's profile asks for AMR-NB.
-        val sound = formats.single { it.getString(MediaFormat.KEY_MIME)!!.startsWith("audio/") }
-        assertEquals(profileAudioMime(quality), sound.getString(MediaFormat.KEY_MIME))
+        // No sound: the picture is the only track, not one beside a silent track.
+        assertEquals(listOf(picture), formats)
+        assertEquals(null, locationIn(video))
         assertEquals(galleryBefore, galleryVideos())
         compose.onNodeWithContentDescription("Last video").assertIsDisplayed()
 

@@ -131,6 +131,10 @@ class ListingsViewModel(
 
     suspend fun load(id: String): Listing? = withContext(io) { listings.get(id) }
 
+    /** Listing [id]'s file [name], to play; null if it isn't on the phone. */
+    suspend fun fileOnPhone(id: String, name: String): File? =
+        withContext(io) { listings.photoFiles(id).firstOrNull { it.name == name && it.isFile } }
+
     /** Whether any of listing [id]'s full-size photos and videos are on the phone. */
     suspend fun onPhone(id: String): Boolean = withContext(io) { listings.onPhone(id) }
 
@@ -353,7 +357,7 @@ class ListingsViewModel(
     suspend fun takePhoto(id: String, camera: ListingCamera): Listing? = capture(id, Shot.Photo) { file -> camera.takePhoto(file) }
 
     /**
-     * Records a video with [camera] into listing [id], with sound if [audio], from now until [until] returns;
+     * Records a video with [camera] into listing [id], from now until [until] returns;
      * [onStarted] says when recording has begun. The file is kept exactly as the camera wrote it, as the
      * listing's next numbered file. Returns the listing with the video added, or null if it couldn't be
      * recorded (then nothing is kept). Cancelled, it stops the camera and keeps nothing.
@@ -361,11 +365,10 @@ class ListingsViewModel(
     suspend fun recordVideo(
         id: String,
         camera: ListingCamera,
-        audio: Boolean,
         onStarted: () -> Unit = {},
         until: suspend () -> Unit,
     ): Listing? = capture(id, Shot.Video) { file ->
-        val recording = camera.startRecording(file, audio)
+        val recording = camera.startRecording(file)
         onStarted()
         try {
             until()

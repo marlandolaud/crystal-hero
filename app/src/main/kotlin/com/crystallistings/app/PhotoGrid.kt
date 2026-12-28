@@ -67,8 +67,8 @@ private val GridGap = 8.dp
 /**
  * The listing's photos and videos, four to a row as in docs/mockups/Listing: square thumbnails loaded by Coil,
  * numbered in [photos]' order. Holding one and dragging it moves it ([onMove] with its new position, on
- * letting go); its × deletes it once she confirms ([onDelete]). Tapping a photo (not a video) opens it in the
- * editor ([onOpen]). TalkBack gets the same as actions.
+ * letting go); its × deletes it once she confirms ([onDelete]). Tapping one opens it ([onOpen]): a photo in the
+ * editor, a video in the player. TalkBack gets the same as actions.
  */
 @Composable
 internal fun PhotoGrid(
@@ -128,7 +128,6 @@ internal fun PhotoGrid(
                 detectTapGestures { point ->
                     tileAt(point.x, point.y, size.width.toFloat(), GridGap.toPx(), GRID_COLUMNS, photos.size)
                         ?.let(order::get)
-                        ?.takeUnless { isVideo(it.name) }
                         ?.let(onOpen)
                 }
             },
@@ -231,12 +230,9 @@ private fun GridTile(
             contentDescription = description,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().semantics {
-                // A photo opens in the editor; a video has nothing to open yet.
-                if (!video) {
-                    onClick("Edit") {
-                        onOpen()
-                        true
-                    }
+                onClick(if (video) "Play" else "Edit") {
+                    onOpen()
+                    true
                 }
                 // TalkBack can't hold and drag: it moves and deletes from the actions menu instead.
                 customActions = moves.map { (label, to) ->

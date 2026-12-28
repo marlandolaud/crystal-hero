@@ -25,6 +25,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -36,6 +37,7 @@ import com.crystallistings.app.money.MoneyScreen
 import com.crystallistings.app.money.MoneyViewModel
 import com.crystallistings.app.money.PurchaseEditing
 import com.crystallistings.app.money.receiptFrom
+import com.crystallistings.app.player.PlayerRoute
 import com.crystallistings.app.settings.SettingsScreen
 import com.crystallistings.app.settings.SettingsStore
 import com.crystallistings.app.settings.SettingsViewModel
@@ -59,6 +61,7 @@ import com.crystallistings.domain.SoldSummary
 import com.crystallistings.domain.soldSummary
 import com.crystallistings.domain.Sending
 import com.crystallistings.domain.ShareRebuild
+import com.crystallistings.domain.isVideo
 import com.crystallistings.domain.moved
 import com.crystallistings.domain.whyNoGallery
 import java.io.File
@@ -73,6 +76,7 @@ private const val NEW_LISTING = "listing/new"
 private const val EDIT_LISTING = "listing/{id}"
 private const val CAMERA = "listing/{id}/camera"
 private const val EDITOR = "listing/{id}/photo/{name}"
+private const val PLAYER = "listing/{id}/video/{name}"
 private const val SETTINGS = "settings"
 private const val MONEY = "money"
 private const val ADD_PURCHASE = "money/add"
@@ -300,7 +304,9 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                             viewModel.deletePhoto(id, file)
                         }
                     },
-                    onOpenPhoto = { file -> nav.navigate("listing/$id/photo/${file.name}") },
+                    onOpenPhoto = { file ->
+                        if (isVideo(file.name)) nav.playVideo(id, file) else nav.editPhoto(id, file)
+                    },
                     onSendToShare = if (!sendable) null else { _ ->
                         val queued = viewModel.sendToShare(id)
                         // Not waited on: the snackbar stays up until it times out, and Save must work meanwhile.
@@ -379,7 +385,8 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                 camera,
                 onDone = { nav.popBackStack() },
                 // Each photo opens in the editor; Save or Keep as is comes back to the camera.
-                onPhotoTaken = { file -> nav.navigate("listing/$id/photo/${file.name}") },
+                onPhotoTaken = { file -> nav.editPhoto(id, file) },
+                onPlayVideo = { file -> nav.playVideo(id, file) },
             )
         }
         composable(EDITOR) { entry ->
@@ -387,8 +394,22 @@ fun CrystalApp(viewModel: ListingsViewModel) {
             val name = checkNotNull(entry.arguments?.getString("name"))
             EditorRoute(viewModel, id, name, onDone = { nav.popBackStack() })
         }
+        composable(PLAYER) { entry ->
+            val id = checkNotNull(entry.arguments?.getString("id"))
+            val name = checkNotNull(entry.arguments?.getString("name"))
+            val context = LocalContext.current
+            val player = remember { (context.applicationContext as CrystalApplication).playerFactory(context) }
+            PlayerRoute(viewModel, id, name, player, onClose = { nav.popBackStack() })
+        }
     }
 }
+
+/** Opens the editor on listing [id]'s photo [file]. */
+private fun NavController.editPhoto(id: String, file: File) = navigate("listing/$id/photo/${file.name}")
+
+/** Opens the player on listing [id]'s video [file]; once, however fast she taps. */
+private fun NavController.playVideo(id: String, file: File) =
+    navigate("listing/$id/video/${file.name}") { launchSingleTop = true }
 
 /** The listing form, saving through [viewModel]: closes once saved, or shows why it couldn't be. */
 @Composable

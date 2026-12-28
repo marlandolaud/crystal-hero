@@ -1,6 +1,8 @@
 package com.crystallistings.app.camera
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -14,6 +16,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class CameraScreenTest {
@@ -139,19 +142,58 @@ class CameraScreenTest {
         compose.onNodeWithText("This camera can't record video").assertDoesNotExist()
     }
 
-    @Test
-    fun aRefusedMicrophoneIsMentionedOnlyForVideo() {
-        show(CameraState("Quartz necklace", "0 photos", silent = true))
+    private var plays = 0
 
-        compose.onNodeWithText("No sound: the microphone isn't allowed").assertDoesNotExist()
+    private fun showLastShot(name: String, state: CameraState) {
+        compose.setContent {
+            CameraScreen(
+                state.copy(lastShot = File("/listing/$name")),
+                onShutter = {},
+                onFlash = {},
+                onFlip = {},
+                onDone = {},
+                preview = { Box(it) },
+                onPlayLast = { plays++ },
+            )
+        }
     }
 
     @Test
-    fun anErrorTakesPrecedenceOverTheMicrophoneNote() {
-        showVideo(CameraState("Quartz necklace", "0 photos", mode = CameraMode.Video, quality = VideoQuality.HD, silent = true, error = "Couldn't record that video. Try again."))
+    fun theLastVideoPlaysWhenTapped() {
+        showLastShot("01.mp4", CameraState("Quartz necklace", "1 video", mode = CameraMode.Video))
 
-        compose.onNodeWithText("Couldn't record that video. Try again.").assertExists()
-        compose.onNodeWithText("No sound: the microphone isn't allowed").assertDoesNotExist()
+        val last = compose.onNodeWithContentDescription("Last video")
+        last.performClick()
+
+        assertEquals(1, plays)
+        assertEquals("Play", last.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+    }
+
+    @Test
+    fun theLastPhotoDoesNothingWhenTapped() {
+        showLastShot("01.jpg", CameraState("Quartz necklace", "1 photo"))
+
+        compose.onNodeWithContentDescription("Last photo").assertHasNoClickAction().performClick()
+
+        assertEquals(0, plays)
+    }
+
+    @Test
+    fun theLastVideoWaitsWhileRecording() {
+        showLastShot("01.mp4", CameraState("Quartz necklace", "1 video", mode = CameraMode.Video, recording = true))
+
+        compose.onNodeWithContentDescription("Last video").performClick()
+
+        assertEquals(0, plays)
+    }
+
+    @Test
+    fun theLastVideoWaitsWhileAShotIsBeingSaved() {
+        showLastShot("01.mp4", CameraState("Quartz necklace", "1 video", mode = CameraMode.Video, shooting = true))
+
+        compose.onNodeWithContentDescription("Last video").performClick()
+
+        assertEquals(0, plays)
     }
 
     @Test

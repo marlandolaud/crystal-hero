@@ -1,6 +1,5 @@
 package com.crystallistings.app.camera
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.util.Range
 import androidx.camera.core.DynamicRange
@@ -41,9 +40,9 @@ import kotlin.coroutines.resumeWithException
 /**
  * The phone's camera through CameraX. Shots and videos are written to the file they are given and nowhere
  * else: no MediaStore entry, so nothing reaches the gallery or Google Photos. Video is CameraX's own MP4 at
- * the camera's default bitrate for the quality, never re-encoded. Its codecs are the phone's own camcorder
- * choice for that quality: H.264 and AAC on phones (CameraX 1.4 can't be told otherwise; the emulator's
- * profile records AMR-NB sound).
+ * the camera's default bitrate for the quality, never re-encoded. Its codec is the phone's own camcorder
+ * choice for that quality: H.264 (CameraX 1.4 can't be told otherwise). It is recorded with no audio track, and
+ * neither photos nor videos are ever given a location.
  */
 class CameraXCamera(private val context: Context) : ListingCamera {
     private val controller = LifecycleCameraController(context).apply {
@@ -112,14 +111,13 @@ class CameraXCamera(private val context: Context) : ListingCamera {
         return VideoQuality.entries.filter { it.toCameraX() in supported }.toSet()
     }
 
-    @SuppressLint("MissingPermission") // Sound only when the caller has checked the microphone is allowed.
-    override suspend fun startRecording(into: File, audio: Boolean): VideoRecording {
+    override suspend fun startRecording(into: File): VideoRecording {
         controller.initializationFuture.await()
         val finished = CompletableDeferred<VideoRecordEvent.Finalize>()
         val started = CompletableDeferred<Unit>()
         val recording = controller.startRecording(
             FileOutputOptions.Builder(into).build(),
-            if (audio) AudioConfig.create(true) else AudioConfig.AUDIO_DISABLED,
+            AudioConfig.AUDIO_DISABLED,
             ContextCompat.getMainExecutor(context),
         ) { event ->
             when (event) {

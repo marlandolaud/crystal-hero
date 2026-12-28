@@ -39,8 +39,8 @@ Six screens. Mock-ups of each are in the companion design.
 | Screen | What it does | Key controls |
 | --- | --- | --- |
 | Listings | All listings, newest first, with cover thumbnail, title, date, photo count and status (On phone / Uploading / On share) | Search bar, status filter, New listing button |
-| New / edit listing | Title, description, price, From bulk purchase dropdown with piece cost; photo and video grid (tags left off for now) | Take photos, reorder, delete photo, copy icons (title, description, price), Copy images to gallery / Remove images from gallery, Send to share, Remove from phone |
-| Camera | Full-screen CameraX preview; every shot saves into the current listing | Shutter, flash, flip, Photo / Video toggle, thumbnail of last shot, Done |
+| New / edit listing | Title, description, price, From bulk purchase dropdown with piece cost; photo and video grid, where tapping a photo opens the editor and tapping a video plays it full screen (tags left off for now) | Take photos, reorder, delete photo, copy icons (title, description, price), Copy images to gallery / Remove images from gallery, Send to share, Remove from phone |
+| Camera | Full-screen CameraX preview; every shot saves into the current listing | Shutter, flash, flip, Photo / Video toggle, thumbnail of last shot (tap to play a video), Done |
 | Editor | One photo at a time | Crop handles, pinch or double-tap to zoom in (the view only, not the crop), rotate 90°, aspect presets (free, 1:1, 4:5, 3:4), Reset, Save |
 | Settings | Samba connection, storage rules and sales tax rate | Server, share, folder, username, password, Test connection, Remove from phone after upload toggle, Upload only on home Wi-Fi toggle, Sales tax rate |
 | Money | Profit year to date, sales by platform, bulk purchases, year-end report | Add purchase, year picker, Year-end report |
@@ -102,11 +102,15 @@ A third-party camera app’s videos were rejected by a sale platform as not high
 
 - **Resolution:** CameraX VideoCapture with a QualitySelector ordered UHD (4K) → FHD (1080p) → HD, falling back only if the phone can’t do the higher one. Default 1080p; 4K as a setting.
 - **Frame rate:** 30 fps.
-- **Format:** MP4, H.264 video, AAC audio, the most widely accepted combination.
+- **Format:** MP4 with H.264 video, the most widely accepted, and no audio track. The app never asks for the microphone. (Videos recorded before 2026-12-27 may have sound, and keep it.)
 - **Bitrate:** the camera’s default for that quality, with no in-app re-encoding.
 - **Upload:** the original file goes to the share and to the phone’s gallery unchanged.
 
 The camera screen shows the active quality (e.g. “1080p · 30”) so she can see it before recording. A listing’s grid shows videos with a play badge and duration; videos are kept as recorded, with no editing (trim was dropped from the roadmap on 2026-12-20).
+
+**Playing.** Tapping a video in the grid, or the camera’s last-shot thumbnail when it is a video, plays it full screen inside the app (Media3 ExoPlayer): whole and the right way up, with play/pause, a seek bar, and elapsed and total time. It starts right away and stops on the last frame. Leaving the app pauses it; turning the phone doesn’t. Playing never changes the file. Once a listing is removed from the phone, its videos are thumbnails with nothing to play.
+
+**No location.** Photos and videos taken in the app never hold where they were taken: no GPS tags in a photo’s EXIF, no location in a video. The app has no location permission.
 
 The rejected videos were recorded in Fossify Camera and uploaded to Depop. Fossify has its own video quality setting, which may have been set low. Depop doesn’t publish an exact minimum, so in milestone 1 record a 1080p clip in this app and upload it to Depop before building further. As a quick check today, recording in the phone’s stock camera app at 1080p and uploading that to Depop shows whether resolution was the cause.
 
@@ -146,6 +150,7 @@ Native Android in Kotlin, single activity, Jetpack Compose UI, MVVM with a repos
 | Crop / rotate | Android-Image-Cropper (CanHub) or a small Compose cropper |
 | Local index | Room, with full-text search on title, description, tags |
 | Images | Coil for thumbnails |
+| Video playback | Media3 ExoPlayer |
 | Samba | jcifs-ng |
 | Background work | WorkManager |
 | Secrets | EncryptedSharedPreferences |

@@ -70,11 +70,12 @@ data class CameraState(
     val recording: Boolean = false,
     /** How long the current recording has run. */
     val elapsed: Long = 0,
-    /** The microphone isn't allowed, so video is recorded without sound. */
-    val silent: Boolean = false,
 )
 
-/** The full-screen camera, laid out as in docs/mockups/Camera. [preview] is the live camera picture. */
+/**
+ * The full-screen camera, laid out as in docs/mockups/Camera. [preview] is the live camera picture. Tapping the last
+ * shot plays it if it is a video ([onPlayLast]), except while recording or saving.
+ */
 @Composable
 fun CameraScreen(
     state: CameraState,
@@ -85,6 +86,7 @@ fun CameraScreen(
     preview: @Composable (Modifier) -> Unit,
     onMode: (CameraMode) -> Unit = {},
     onQuality: () -> Unit = {},
+    onPlayLast: () -> Unit = {},
 ) {
     val video = state.mode == CameraMode.Video
     Column(Modifier.fillMaxSize().background(Night).systemBarsPadding()) {
@@ -121,15 +123,14 @@ fun CameraScreen(
         }
         ModeToggle(state.mode, enabled = !state.recording && !state.shooting, onMode)
         Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(20.dp), contentAlignment = Alignment.Center) {
-            val message = state.error ?: "No sound: the microphone isn't allowed".takeIf { video && state.silent }
-            message?.let { Text(it, color = Warning, fontSize = 13.sp) }
+            state.error?.let { Text(it, color = Warning, fontSize = 13.sp) }
         }
         Row(
             Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 8.dp, bottom = 28.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            LastShot(state.lastShot)
+            LastShot(state.lastShot, enabled = !state.recording && !state.shooting, onPlayLast)
             if (video) {
                 RecordButton(state, onShutter)
             } else {
@@ -146,16 +147,18 @@ fun CameraScreen(
 }
 
 @Composable
-private fun LastShot(file: File?) {
+private fun LastShot(file: File?, enabled: Boolean, onPlay: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     if (file == null) {
         Spacer(Modifier.size(56.dp))
     } else {
+        val video = isVideo(file.name)
+        val tap = if (video) Modifier.clickable(enabled = enabled, onClickLabel = "Play", onClick = onPlay) else Modifier
         AsyncImage(
             model = file,
-            contentDescription = if (isVideo(file.name)) "Last video" else "Last photo",
+            contentDescription = if (video) "Last video" else "Last photo",
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(56.dp).clip(shape).background(Lilac, shape).border(2.dp, Color.White, shape),
+            modifier = Modifier.size(56.dp).clip(shape).background(Lilac, shape).border(2.dp, Color.White, shape).then(tap),
         )
     }
 }

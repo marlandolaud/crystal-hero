@@ -73,7 +73,7 @@ class CameraRouteTest {
 
     @Test
     fun theRecordingTimeCountsUpWhileRecording() {
-        shadowOf(app).grantPermissions(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+        shadowOf(app).grantPermissions(Manifest.permission.CAMERA)
         show(newListing())
         waitFor(hasContentDescription("Take photo"))
         compose.onNodeWithText("Video").performClick()

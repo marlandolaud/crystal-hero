@@ -8,6 +8,8 @@ import com.crystallistings.app.camera.ListingCamera
 import com.crystallistings.app.camera.VideoSettings
 import com.crystallistings.app.gallery.MediaStoreGallery
 import com.crystallistings.app.money.receiptJpeg
+import com.crystallistings.app.player.ExoVideoPlayer
+import com.crystallistings.app.player.VideoPlayer
 import com.crystallistings.app.settings.SettingsStore
 import com.crystallistings.app.settings.encryptedPrefs
 import com.crystallistings.app.sync.SendPurchase
@@ -56,6 +58,9 @@ class CrystalApplication : Application(), ImageLoaderFactory, Configuration.Prov
 
     /** Makes the camera for one visit to the camera screen: CameraX. Replaceable so JVM tests can use a fake. */
     var cameraFactory: (Context) -> ListingCamera = ::CameraXCamera
+
+    /** Makes the player for one visit to the player screen: ExoPlayer. Replaceable so JVM tests can use a fake. */
+    var playerFactory: (Context) -> VideoPlayer = ::ExoVideoPlayer
 
     /** The camera's video quality setting. */
     val videoSettings: VideoSettings by lazy { VideoSettings(getSharedPreferences("camera", MODE_PRIVATE)) }

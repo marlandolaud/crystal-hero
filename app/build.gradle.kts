@@ -70,6 +70,7 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.androidx.camera.video)
+    implementation(libs.androidx.media3.exoplayer)
     implementation(libs.coil.compose)
     implementation(libs.coil.video)
     debugImplementation(libs.androidx.compose.ui.tooling)
@@ -102,8 +103,9 @@ tasks.withType<Test>().configureEach {
     }
 }
 
-// Generated code, plus the CameraX adapter: it needs real camera hardware, so it is covered by the
-// device test (TakePhotosDeviceTest) rather than on the JVM. Everything else counts toward coverage.
+// Generated code, plus the CameraX and ExoPlayer adapters: they need a real camera and video decoder, so they are
+// covered by device tests (TakePhotosDeviceTest, RecordVideoDeviceTest, PlayVideoDeviceTest) rather than on the JVM.
+// Everything else counts toward coverage.
 val coverageExclusions = listOf(
     "**/R.class",
     "**/R$*.class",
@@ -111,6 +113,7 @@ val coverageExclusions = listOf(
     "**/Manifest*.*",
     "**/ComposableSingletons*",
     "**/camera/CameraXCamera*",
+    "**/player/ExoVideoPlayer*",
 )
 
 val jacocoClassDirs = layout.buildDirectory.map { build ->

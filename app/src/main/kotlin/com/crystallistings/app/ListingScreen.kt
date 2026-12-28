@@ -68,7 +68,7 @@ import java.io.File
  * The new / edit listing form. [initial] fills the fields, [errors] says why the last save was refused,
  * [status] ("On phone", …) is shown once the listing exists, and [photos] are its photo files in order:
  * she reorders them with [onMovePhoto] (the file and its new position) and deletes one with [onDeletePhoto];
- * tapping a photo opens it in the editor ([onOpenPhoto]).
+ * tapping a photo opens it in the editor, and a video in the player ([onOpenPhoto]).
  * Take photos hands over what she typed, to be saved before the camera opens; so does Send to share, shown only
  * when [onSendToShare] is given. Remove from phone, shown only when [onRemoveFromPhone] is given, asks first. With
  * [thumbnailsOnly] (its files have left the phone), [photos] are thumbnails, shown with nothing to edit or add.

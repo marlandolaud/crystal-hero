@@ -233,24 +233,25 @@ class PhotoGridTest {
     }
 
     @Test
-    fun tappingAVideoOpensNothing() {
+    fun tappingAVideoOpensIt() {
         show()
 
         compose.onNodeWithContentDescription("Video 3", substring = true).performScrollTo().performClick()
 
-        assertEquals(emptyList<File>(), opened)
+        assertEquals(listOf(three), opened)
     }
 
     @Test
-    fun talkBackOpensAPhotoInTheEditorAndOffersNothingForAVideo() {
+    fun talkBackOffersToEditAPhotoAndToPlayAVideo() {
         show()
 
         val photo = compose.onNodeWithContentDescription("Photo 1")
         assertEquals("Edit", photo.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
         photo.performSemanticsAction(SemanticsActions.OnClick)
-        val video = compose.onNodeWithContentDescription("Video 3", substring = true).fetchSemanticsNode()
+        val video = compose.onNodeWithContentDescription("Video 3", substring = true)
+        assertEquals("Play", video.fetchSemanticsNode().config.getOrNull(SemanticsActions.OnClick)?.label)
+        video.performSemanticsAction(SemanticsActions.OnClick)
 
-        assertEquals(listOf(one), opened)
-        assertEquals(null, video.config.getOrNull(SemanticsActions.OnClick))
+        assertEquals(listOf(one, three), opened)
     }
 }

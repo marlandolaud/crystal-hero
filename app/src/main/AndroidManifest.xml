@@ -2,10 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- The in-app camera. Photos and videos are saved in app-private storage, so they need no storage permission. -->
+    <!-- The in-app camera. Photos and videos are saved in app-private storage, so they need no storage permission.
+         Videos have no sound, so it never asks for the microphone; nor for where she is. -->
     <uses-permission android:name="android.permission.CAMERA" />
-    <!-- Sound for videos. Refused, videos are recorded without it. -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <!-- Copying a listing's photos to the gallery. Android 10 and later need no permission for that. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />

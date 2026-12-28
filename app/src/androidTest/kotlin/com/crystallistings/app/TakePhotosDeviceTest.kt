@@ -1,6 +1,7 @@
 package com.crystallistings.app
 
 import android.Manifest
+import android.media.ExifInterface
 import android.provider.MediaStore
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
 import org.junit.Assert.assertEquals
@@ -87,5 +89,31 @@ class TakePhotosDeviceTest {
         compose.onNodeWithContentDescription("Back").performClick()
         waitFor(hasContentDescription("Cover of Quartz necklace"))
         compose.onNodeWithText("1 photo", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun aPhotoHoldsNoLocation() {
+        compose.onNodeWithText("New listing").performClick()
+        compose.onNodeWithText("Title").performTextInput("Quartz necklace")
+        // The keyboard sliding up would move the button from under the tap.
+        Espresso.closeSoftKeyboard()
+        compose.onNodeWithText("Take photos").performScrollTo().performClick()
+        waitFor(hasContentDescription("Take photo"))
+        compose.onNodeWithContentDescription("Take photo").performClick()
+        waitFor(hasText("Photo 1 of 1"), timeoutMillis = 20_000)
+
+        val exif = ExifInterface(crystals.walk().single { it.name == "01.jpg" }.path)
+
+        // It does have EXIF to look in: the camera writes the picture's size there.
+        assertTrue(exif.getAttributeInt(ExifInterface.TAG_IMAGE_WIDTH, 0) > 0)
+        val gps = listOf(
+            ExifInterface.TAG_GPS_LATITUDE,
+            ExifInterface.TAG_GPS_LONGITUDE,
+            ExifInterface.TAG_GPS_ALTITUDE,
+            ExifInterface.TAG_GPS_TIMESTAMP,
+            ExifInterface.TAG_GPS_DATESTAMP,
+            ExifInterface.TAG_GPS_PROCESSING_METHOD,
+        )
+        assertEquals(emptyList<String>(), gps.filter { exif.getAttribute(it) != null })
     }
 }

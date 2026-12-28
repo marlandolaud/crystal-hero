@@ -46,8 +46,8 @@ interface ListingCamera {
     suspend fun videoQualities(lens: Lens): Set<VideoQuality>
 
     /**
-     * Starts recording video into [into] (MP4: H.264, with AAC sound if [audio]), returning once it has begun;
-     * throws if it couldn't start.
+     * Starts recording video into [into] (MP4: H.264, with no audio track), returning once it has begun; throws if
+     * it couldn't start.
      */
-    suspend fun startRecording(into: File, audio: Boolean): VideoRecording
+    suspend fun startRecording(into: File): VideoRecording
 }

@@ -9,6 +9,7 @@ import com.crystallistings.app.camera.Lens
 import com.crystallistings.app.camera.ListingCamera
 import com.crystallistings.app.camera.VideoRecording
 import com.crystallistings.domain.VideoQuality
+import kotlinx.coroutines.CompletableDeferred
 import java.io.File
 
 /**
@@ -29,13 +30,16 @@ class FakeCamera(
     var recordingFails = false
     var recordingWontStart = false
 
+    /** While set, a stopped recording isn't finished saving until this is completed. */
+    var saving: CompletableDeferred<Unit>? = null
+
     /** Recordings started and not yet stopped. */
     var recording = 0
         private set
 
     data class Settings(val lens: Lens, val flash: Flash)
 
-    data class Recorded(val lens: Lens, val quality: VideoQuality?, val audio: Boolean)
+    data class Recorded(val lens: Lens, val quality: VideoQuality?)
 
     private var lens = Lens.Back
     private var flash = Flash.Off
@@ -63,18 +67,19 @@ class FakeCamera(
 
     override suspend fun videoQualities(lens: Lens): Set<VideoQuality> = qualities
 
-    override suspend fun startRecording(into: File, audio: Boolean): VideoRecording {
+    override suspend fun startRecording(into: File): VideoRecording {
         if (recordingWontStart) error("The camera is busy")
         recording++
         return object : VideoRecording {
             override suspend fun stop() {
+                saving?.await()
                 recording--
                 if (recordingFails) {
                     into.writeBytes(byteArrayOf(1))
                     error("No valid data")
                 }
                 into.writeBytes(videoBytes)
-                videos += Recorded(lens, quality, audio)
+                videos += Recorded(lens, quality)
             }
         }
     }
