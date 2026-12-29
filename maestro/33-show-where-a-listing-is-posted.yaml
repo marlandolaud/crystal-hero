@@ -1,0 +1,42 @@
+# Posted on: she saves a listing, says it is posted on Depop and Mercari without tapping Save, sees both on its card on
+# Listings, then turns one off and sees it go.
+appId: com.crystallistings.app
+---
+- launchApp:
+    clearState: true
+# Slow emulators sometimes show a system "isn't responding" dialog for another app
+# (often the launcher) over ours. Close it if it's there; it isn't part of this app.
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Close app"
+- tapOn: "New listing"
+- tapOn: "Title"
+- inputText: "Quartz necklace"
+- hideKeyboard
+- assertNotVisible: "Posted on"
+- tapOn: "Save"
+- assertNotVisible: "Posted on.*"
+- tapOn: "Quartz necklace"
+- scrollUntilVisible:
+    element: "Mercari"
+    centerElement: true
+- tapOn: "Depop"
+- tapOn: "Mercari"
+- scrollUntilVisible:
+    element: "Back"
+    direction: UP
+- tapOn: "Back"
+- assertVisible: "Posted on Depop and Mercari"
+- tapOn: "Quartz necklace"
+- scrollUntilVisible:
+    element: "Mercari"
+    centerElement: true
+- tapOn: "Depop"
+- scrollUntilVisible:
+    element: "Back"
+    direction: UP
+- tapOn: "Back"
+- assertVisible: "Posted on Mercari"
+- assertNotVisible: "Posted on Depop.*"

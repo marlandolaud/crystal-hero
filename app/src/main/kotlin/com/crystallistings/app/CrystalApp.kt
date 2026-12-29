@@ -52,11 +52,10 @@ import com.crystallistings.domain.PurchaseForm
 import com.crystallistings.domain.PurchaseResult
 import com.crystallistings.domain.piecesUsed
 import com.crystallistings.domain.PickedPurchase
+import com.crystallistings.domain.Platform
 import com.crystallistings.domain.UsedPurchase
 import com.crystallistings.domain.pieceCostNotice
-import com.crystallistings.domain.Sale
 import com.crystallistings.domain.SaleErrors
-import com.crystallistings.domain.SaleForm
 import com.crystallistings.domain.SaleResult
 import com.crystallistings.domain.SaveResult
 import com.crystallistings.domain.SoldSummary
@@ -65,6 +64,8 @@ import com.crystallistings.domain.Sending
 import com.crystallistings.domain.ShareRebuild
 import com.crystallistings.domain.isVideo
 import com.crystallistings.domain.moved
+import com.crystallistings.domain.saleForm
+import com.crystallistings.domain.with
 import com.crystallistings.domain.whyNoGallery
 import java.io.File
 import java.math.BigDecimal
@@ -202,6 +203,10 @@ fun CrystalApp(viewModel: ListingsViewModel) {
             val scope = rememberCoroutineScope()
             val snackbar = remember { SnackbarHostState() }
             var changes by remember(id) { mutableIntStateOf(0) }
+            // Where it is posted, as saved, and as the buttons show it: a tap shows at once, before it is saved.
+            var savedPostedOn by remember(id) { mutableStateOf(emptyList<Platform>()) }
+            var postedOn by remember(id) { mutableStateOf(emptyList<Platform>()) }
+            var postings by remember(id) { mutableIntStateOf(0) }
             // Whether its copies are in the phone's gallery, and how far a copy there has got.
             var inGallery by remember(id) { mutableStateOf(false) }
             val toGallery by viewModel.toGallery.collectAsState()
@@ -249,6 +254,22 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                     if (mine == changes) photos = files
                 }
             }
+            /** Turns [platform] [on] or off at once, then saves it; if it can't be, the button goes back, and she is told. */
+            fun post(platform: Platform, on: Boolean) {
+                postedOn = postedOn.with(platform, on)
+                val mine = ++postings
+                // Main thread: Compose state is touched once it is saved.
+                scope.launch(Dispatchers.Main.immediate) {
+                    val saved = viewModel.setPosted(id, platform, on)
+                    if (saved != null) {
+                        savedPostedOn = saved
+                    } else {
+                        scope.launch { snackbar.showSnackbar("Couldn't save where it's posted. Try again.") }
+                    }
+                    // Only once her latest tap is done: until then the buttons already show where it is heading.
+                    if (mine == postings) postedOn = savedPostedOn
+                }
+            }
             LaunchedEffect(id) {
                 // On the main thread throughout: navigation and Compose state are touched between the loads.
                 withContext(Dispatchers.Main.immediate) {
@@ -257,6 +278,8 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                     if (listing == null) {
                         nav.popBackStack()
                     } else {
+                        savedPostedOn = listing?.postedOn.orEmpty()
+                        postedOn = savedPostedOn
                         onPhone = viewModel.onPhone(id)
                         allHere = viewModel.allOnPhone(id)
                         photos = viewModel.previewFiles(id)
@@ -355,6 +378,8 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                     // Coming back, this screen reads the listing again, with the sale as it now is.
                     onMarkSold = { nav.navigate("listing/$id/sale") },
                     sold = it.sale?.let { sale -> soldSummary(sale, it.cost, LocalDate.now()) },
+                    postedOn = postedOn,
+                    onPost = ::post,
                     // Not while it is on its way to the share: the send would be left with nothing to send. Nor once
                     // sold: its sale is a record to keep, so she undoes it first.
                     onDelete = if (it.sale != null || (inFlight != null && inFlight !is Sending.Failed)) null else {
@@ -458,6 +483,10 @@ private fun ListingFormRoute(
     sold: SoldSummary? = null,
     /** Deletes the listing, once she has said it didn't sell and isn't to be kept; none when it can't be now. */
     onDelete: (() -> Unit)? = null,
+    /** Where the saved listing is posted. */
+    postedOn: List<Platform> = emptyList(),
+    /** Turns a platform on or off there; none for a new listing. */
+    onPost: ((platform: Platform, on: Boolean) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     var errors by remember { mutableStateOf(FormErrors()) }
@@ -527,6 +556,8 @@ private fun ListingFormRoute(
         onMarkSold = onMarkSold?.let { open -> { form -> save(form) { open(it); true } } },
         sold = sold,
         onDelete = onDelete,
+        postedOn = postedOn,
+        onPost = onPost,
     )
 }
 
@@ -556,7 +587,7 @@ private fun SaleRoute(viewModel: ListingsViewModel, id: String, onDone: () -> Un
     listing?.let {
         val sale = it.sale
         SaleScreen(
-            initial = sale?.toForm() ?: SaleForm(date = LocalDate.now().toString(), price = it.price?.toPlainString().orEmpty()),
+            initial = it.saleForm(LocalDate.now()),
             cost = it.cost,
             errors = errors,
             problem = problem,
@@ -592,15 +623,6 @@ private fun SaleRoute(viewModel: ListingsViewModel, id: String, onDone: () -> Un
         )
     }
 }
-
-private fun Sale.toForm() = SaleForm(
-    date = date.toString(),
-    platform = platform,
-    price = price.toPlainString(),
-    shippingCharged = shippingCharged.toPlainString(),
-    fees = fees.toPlainString(),
-    shippingPaid = shippingPaid.toPlainString(),
-)
 
 private fun Listing.toForm() =
     ListingForm(

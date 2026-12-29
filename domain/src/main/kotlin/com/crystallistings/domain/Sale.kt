@@ -5,12 +5,13 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Where a listing sold: [json] is how listing.json spells it, [label] how the screens show it. */
+/** Where she sells, and a listing sold: [json] is how listing.json spells it, [label] how the screens show it. */
 enum class Platform(val json: String, val label: String) {
     Depop("depop", "Depop"),
     FacebookMarketplace("facebook", "Facebook Marketplace"),
     Ebay("ebay", "eBay"),
     Etsy("etsy", "Etsy"),
+    Mercari("mercari", "Mercari"),
     Other("other", "Other"),
     ;
 
@@ -49,6 +50,27 @@ data class SaleForm(
     val fees: String = "",
     val shippingPaid: String = "",
 )
+
+/**
+ * The sale form as it opens for this listing: its sale as recorded, once sold; otherwise [today], the listing's price,
+ * and the platform it is posted on, or Depop unless that is exactly one.
+ */
+fun Listing.saleForm(today: LocalDate): SaleForm = if (sale != null) {
+    SaleForm(
+        date = sale.date.toString(),
+        platform = sale.platform,
+        price = sale.price.toPlainString(),
+        shippingCharged = sale.shippingCharged.toPlainString(),
+        fees = sale.fees.toPlainString(),
+        shippingPaid = sale.shippingPaid.toPlainString(),
+    )
+} else {
+    SaleForm(
+        date = today.toString(),
+        platform = postedOn.singleOrNull() ?: Platform.Depop,
+        price = price?.toPlainString().orEmpty(),
+    )
+}
 
 /** What the Mark as sold form shows while she types: net payout and profit, once they can be worked out. */
 data class SaleFigures(val netPayout: String?, val profit: String?)

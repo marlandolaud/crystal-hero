@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
@@ -187,6 +189,7 @@ private fun EmptyListings() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ListingCards(listings: List<ListingSummary>, onOpen: (String) -> Unit) {
     LazyColumn(
@@ -205,12 +208,15 @@ private fun ListingCards(listings: List<ListingSummary>, onOpen: (String) -> Uni
                     Cover(listing)
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                         Text(listing.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            listing.meta,
-                            modifier = Modifier.padding(top = 2.dp),
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        // The circles go below the date and photo count when they don't fit beside them.
+                        FlowRow(
+                            Modifier.padding(top = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(listing.meta, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            PostedOnCircles(listing, Modifier.align(Alignment.CenterVertically))
+                        }
                     }
                     StatusChip(listing.status)
                 }

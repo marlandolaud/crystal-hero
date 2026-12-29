@@ -35,3 +35,11 @@ _Avoid_: Sold out, all sold
 **Gallery copies**:
 A listing's photos and videos copied into a folder of their own in the phone's gallery, so other apps' photo pickers can see them. A snapshot: they don't follow later changes to the listing.
 _Avoid_: Exported photos, shared photos
+
+**Platform**:
+A site or app she sells on, such as Depop, Facebook Marketplace or Mercari.
+_Avoid_: Marketplace (on its own), sale site, store
+
+**Posted on**:
+The platforms where she says a listing is up for sale right now; it can be several, or none. She keeps it herself, and it stays as it is when the listing sells, until she takes the post down and says so.
+_Avoid_: Published, listed on, sold on (the one platform where it sold)

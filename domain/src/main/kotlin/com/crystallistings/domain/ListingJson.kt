@@ -39,6 +39,7 @@ internal object ListingJson {
             // The total, for reading the record without the app: worked out again when it is read back.
             listing.cost?.let { put("cost", money(it)) }
             listing.sale?.let { put("sale", encodeSale(it)) }
+            if (listing.postedOn.isNotEmpty()) put("postedOn", JsonArray(listing.postedOn.map { JsonPrimitive(it.json) }))
         },
     )
 
@@ -64,6 +65,7 @@ internal object ListingJson {
             // With no purchases the whole cost is what she typed, in either form.
             otherCost = if (purchases.isEmpty()) cost else optional("otherCost")?.toBigDecimal(),
             sale = obj["sale"]?.takeIf { it != JsonNull }?.jsonObject?.let(::decodeSale),
+            postedOn = postedOn(obj["postedOn"]?.jsonArray.orEmpty().map { it.jsonPrimitive.content }),
         )
     }
 

@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import com.crystallistings.domain.FormErrors
 import com.crystallistings.domain.ListingForm
 import com.crystallistings.domain.PickedPurchase
+import com.crystallistings.domain.Platform
 import com.crystallistings.domain.PurchaseChoice
 import com.crystallistings.domain.SoldSummary
 import com.crystallistings.domain.UsedPurchase
@@ -82,6 +83,8 @@ import java.io.File
  * listing shows its sale ([sold]) with Edit sale in its place. Delete listing ([onDelete], never given for a sold
  * listing) first asks whether it sold (yes goes to Mark as sold), then whether to keep it to post later, and only then
  * deletes it.
+ * Posted on, shown only when [onPost] is given, has a button for each platform, picked if it is among [postedOn]; [onPost]
+ * hears each tap at once, whatever else she has typed.
  * [snackbar] shows what went wrong.
  */
 @Composable
@@ -114,6 +117,8 @@ fun ListingScreen(
     onMarkSold: ((ListingForm) -> Unit)? = null,
     sold: SoldSummary? = null,
     onDelete: (() -> Unit)? = null,
+    postedOn: List<Platform> = emptyList(),
+    onPost: ((platform: Platform, on: Boolean) -> Unit)? = null,
 ) {
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
@@ -285,6 +290,7 @@ fun ListingScreen(
                     Text("Remove from phone", fontWeight = FontWeight.SemiBold)
                 }
             }
+            if (onPost != null) PostedOnRow(postedOn, onPost)
             if (onMarkSold != null) {
                 sold?.let {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

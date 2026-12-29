@@ -41,6 +41,8 @@ private val shortDate = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
 /**
  * Listings on the phone. Each listing's folder under [root] (<root>/<year>/<folder>/listing.json) is the
  * source of truth; [index] only mirrors it for fast listing and search.
+ * Changes to a listing that is there wait for each other, so none is lost to one made at the same moment (a platform
+ * tapped while the form is being saved, or a send finishing).
  */
 class Listings(
     private val root: File,
@@ -74,6 +76,7 @@ class Listings(
     fun get(id: String): Listing? = folderOf(id)?.let { readListing(it) }
 
     /** Changes the title, description, price and costs of listing [id]. A new title renames its folder. */
+    @Synchronized
     fun update(id: String, form: ListingForm): SaveResult {
         val (checked, errors) = check(form)
         if (checked == null) return SaveResult.Invalid(errors)
@@ -107,6 +110,7 @@ class Listings(
     /** Files the video the camera wrote into [captured], unchanged, as listing [id]'s next numbered file (03.mp4). */
     fun addVideo(id: String, captured: File): Listing = add(id, captured, Shot.Video)
 
+    @Synchronized
     private fun add(id: String, captured: File, shot: Shot): Listing {
         val folder = existingFolder(id)
         val current = readListing(folder)
@@ -177,6 +181,7 @@ class Listings(
         }
 
     /** Runs [change] on listing [id], read from its folder, once [name] is known to be one of its photos. */
+    @Synchronized
     private fun changePhoto(id: String, name: String, change: (folder: File, current: Listing) -> Listing): Listing {
         val folder = existingFolder(id)
         val current = readListing(folder)
@@ -195,6 +200,7 @@ class Listings(
                 meta = "$date · ${mediaCount(listing.photos)}",
                 status = listing.statusLabel,
                 cover = listing.photos.firstOrNull()?.let { first -> folders[listing.id]?.let { preview(it, first) } },
+                postedOn = listing.postedOn,
             )
         }
     }
@@ -219,6 +225,7 @@ class Listings(
         moneyYears(index.all(), LocalDate.now(clock), clock.zone, purchases)
 
     /** Records listing [id] as sold, as [form] says, in place of any sale it had. Writes nothing if the form fails its checks. */
+    @Synchronized
     fun markSold(id: String, form: SaleForm): SaleResult {
         val folder = existingFolder(id)
         val (sale, errors) = checkSale(form)
@@ -229,9 +236,23 @@ class Listings(
     }
 
     /** Takes listing [id]'s sale away: it is unsold again. Returns the listing. */
+    @Synchronized
     fun undoSale(id: String): Listing {
         val folder = existingFolder(id)
         val listing = readListing(folder).copy(sale = null)
+        save(listing, folder)
+        return listing
+    }
+
+    /**
+     * Turns [platform] [on] or off among those listing [id] is posted on, changing nothing else: like its sale, it is
+     * saved on the phone only, and one on the share stays there. Returns the listing.
+     */
+    @Synchronized
+    fun setPosted(id: String, platform: Platform, on: Boolean): Listing {
+        val folder = existingFolder(id)
+        val current = readListing(folder)
+        val listing = current.copy(postedOn = current.postedOn.with(platform, on))
         save(listing, folder)
         return listing
     }
@@ -241,6 +262,7 @@ class Listings(
      * the purchase; what else they cost stays. Saved on the phone only, as a sale is. Returns how many listings it
      * changed: none if they already had that piece cost.
      */
+    @Synchronized
     fun changePieceCost(purchaseId: String, cost: BigDecimal): Int {
         val changing = index.all().filter { listing ->
             listing.purchases.any { it.id == purchaseId && it.pieceCost?.compareTo(cost) != 0 }
@@ -258,6 +280,7 @@ class Listings(
      * go back to the purchases it used, which count the listings linked to them. Throws, deleting nothing, if it
      * sold: its sale is a record to keep, so it is undone first.
      */
+    @Synchronized
     fun delete(id: String) {
         val folder = existingFolder(id)
         check(readListing(folder).sale == null) { "Listing $id sold: undo its sale before deleting it" }
@@ -275,6 +298,7 @@ class Listings(
     }
 
     /** Marks listing [id] on the share: every file was verified there [at] that moment. Returns the listing. */
+    @Synchronized
     fun markUploaded(id: String, at: Instant): Listing {
         val folder = existingFolder(id)
         val listing = readListing(folder).copy(status = ListingStatus.Uploaded, uploadedAt = at)

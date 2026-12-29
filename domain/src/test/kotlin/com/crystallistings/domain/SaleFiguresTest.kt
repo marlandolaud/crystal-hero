@@ -72,7 +72,7 @@ class SaleFiguresTest {
     @Test
     fun `platforms are listed as the screens show them`() {
         assertEquals(
-            listOf("Depop", "Facebook Marketplace", "eBay", "Etsy", "Other"),
+            listOf("Depop", "Facebook Marketplace", "eBay", "Etsy", "Mercari", "Other"),
             Platform.entries.map { it.label },
         )
         assertEquals(Platform.FacebookMarketplace, Platform.fromJson("facebook"))

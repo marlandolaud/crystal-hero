@@ -38,8 +38,8 @@ Six screens. Mock-ups of each are in the companion design.
 
 | Screen | What it does | Key controls |
 | --- | --- | --- |
-| Listings | All listings, newest first, with cover thumbnail, title, date, photo count and status (On phone / Uploading / On share) | Search bar, status filter, New listing button |
-| New / edit listing | Title, description, price; Made from, with each bulk purchase used, its piece cost and quantity, the other cost and the total cost; photo and video grid, where tapping a photo opens the editor and tapping a video plays it full screen (tags left off for now) | From bulk purchase dropdown, quantity − and +, remove a purchase, Take photos, reorder, delete photo, copy icons (title, description, price), Copy images to gallery / Remove images from gallery, Send to share, Remove from phone |
+| Listings | All listings, newest first, with cover thumbnail, title, date, photo count, status (On phone / Uploading / On share) and a lettered circle for each platform it is posted on (F, D, M) | Search bar, status filter, New listing button |
+| New / edit listing | Title, description, price; Made from, with each bulk purchase used, its piece cost and quantity, the other cost and the total cost; photo and video grid, where tapping a photo opens the editor and tapping a video plays it full screen (tags left off for now); once saved, Posted on, with the platforms it is up for sale on | From bulk purchase dropdown, quantity − and +, remove a purchase, Take photos, reorder, delete photo, copy icons (title, description, price), Copy images to gallery / Remove images from gallery, Send to share, Remove from phone, Posted on buttons (Facebook, Depop, Mercari) |
 | Camera | Full-screen CameraX preview; every shot saves into the current listing | Shutter, flash, flip, Photo / Video toggle, thumbnail of last shot (tap to play a video), Done |
 | Editor | One photo at a time | Crop handles, pinch or double-tap to zoom in (the view only, not the crop), rotate 90°, aspect presets (free, 1:1, 4:5, 3:4), Reset, Save |
 | Settings | Samba connection, storage rules and sales tax rate | Server, share, folder, username, password, Test connection, Remove from phone after upload toggle, Upload only on home Wi-Fi toggle, Sales tax rate |
@@ -80,10 +80,13 @@ Folder name = date, slugged title, and a short id so two listings with the same 
 | otherCost | number | Optional; what she typed it cost beyond the purchases |
 | cost | number | The total: quantity × piece cost of each purchase, plus the other cost. Left out when there is no cost or not all of it is known |
 | sale | object | Set once sold (see Recording a sale) |
+| postedOn | string[] | The platforms it is posted on: `facebook`, `depop`, `mercari`, in that order. Left out when there are none |
 
 Listings saved before 2026-12-27 have `purchase` (one id, one piece at `cost`) or only `cost` (now the other cost). They still read correctly, and are written in the new form when next saved.
 
 Because the JSON travels with the photos, the share is readable from a laptop too, and the app can rebuild its index from the share if the phone is replaced.
+
+**Posted on.** She says where a listing is up for sale: Facebook Marketplace, Depop, Mercari, any of them or none. The app neither posts nor checks. Each tap on a saved listing’s screen saves at once, without Save, and changes nothing else, so a listing on the share stays On share. If it can’t be saved, the button goes back and a message says so. On Listings, a circle for each platform follows the date and photo count, always in the order F, D, M; a screen reader hears “Posted on Depop and Mercari”. The circles stay when the listing sells, until she turns them off. Like a sale, a change is saved on the phone only: the share gets it the next time the listing is sent.
 
 **On the phone:** drafts live in app-private storage (not the camera roll), so photos never clutter Google Photos. After upload, only small thumbnails stay cached. Copy images to gallery puts a copy of each file, unchanged, in a folder of the listing’s own under `DCIM/`, where other apps’ photo pickers look. The copies are a snapshot: later edits don’t change them. They stay until she taps Remove images from gallery, removes the listing from the phone or deletes it. Which folder is whose is kept on the phone only, never in `listing.json` or on the share. Android 8 and 9 ask for storage access on the first copy; later versions need no permission.
 
@@ -128,7 +131,7 @@ The app records what each bulk purchase cost and what each listing sold for, so 
 
 **Linking a listing to its cost.** The listing screen’s “Made from” section lists the bulk purchases the listing uses, any number of them, with how many pieces of each: a pendant, a chain and a piece of bubble wrap, say. Its “From bulk purchase” dropdown adds one, listing her purchases newest first, each with supplier, date and pieces left; used-up ones and ones already added aren’t offered. “New bulk purchase” logs one without leaving the listing. Each row shows its piece cost, a quantity (from 1 up to the pieces available) and what those pieces cost, and can be removed. “Other cost” is what she types for anything else, such as a one-off buy. The total cost shows under them as she types. She can change any of this at any time, including after the listing sold. Supplies are ordinary purchases whose pieces are how many packages she expects from them: a $20.00 roll of bubble wrap for 100 packages is $0.20 each. The link works both ways: each purchase on the Money screen lists the listings made from it (“Beaded bracelet ×6” for six pieces), and its pieces-left count drops by the pieces they use. Editing a purchase so its piece cost changes updates the cost of every listing using it, sold ones too.
 
-**Recording a sale.** Mark as sold asks for: date sold, platform, sale price, shipping charged to the buyer, platform fees, and shipping she paid. The app computes net payout and profit.
+**Recording a sale.** Mark as sold asks for: date sold, platform, sale price, shipping charged to the buyer, platform fees, and shipping she paid. The platforms are Depop, Facebook Marketplace, eBay, Etsy, Mercari and Other. The form starts on the platform the listing is posted on when there is exactly one, otherwise on Depop; Edit sale starts on the one recorded. The app computes net payout and profit.
 
 | Figure | How it’s computed |
 | --- | --- |

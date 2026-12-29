@@ -99,6 +99,17 @@ class RoomListingIndexTest {
     }
 
     @Test
+    fun keepsWhereAListingIsPostedInOrder() {
+        val everywhere = quartz.copy(postedOn = listOf(Platform.FacebookMarketplace, Platform.Depop, Platform.Mercari))
+        val one = citrine.copy(postedOn = listOf(Platform.Mercari))
+        val nowhere = quartz.copy(id = "e5f6")
+        index.replaceAll(listOf(everywhere, one, nowhere))
+
+        assertEquals(setOf(everywhere, one, nowhere), index.all().toSet())
+        assertEquals(listOf(one), index.search("citrine"))
+    }
+
+    @Test
     fun removingAListingTakesOnlyItOut() {
         index.put(quartz)
         index.put(citrine)

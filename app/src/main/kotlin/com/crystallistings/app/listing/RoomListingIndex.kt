@@ -46,6 +46,8 @@ data class ListingRow(
     val saleShippingCharged: String? = null,
     val saleFees: String? = null,
     val saleShippingPaid: String? = null,
+    /** The platforms it is posted on as listing.json spells them, one per line. */
+    val postedOn: String = "",
 )
 
 /** Full-text search over the listings' titles and descriptions; Room keeps it in step with [ListingRow]. */
@@ -78,7 +80,7 @@ interface ListingDao {
     }
 }
 
-@Database(entities = [ListingRow::class, ListingFtsRow::class], version = 5, exportSchema = false)
+@Database(entities = [ListingRow::class, ListingFtsRow::class], version = 6, exportSchema = false)
 abstract class ListingDatabase : RoomDatabase() {
     abstract fun listings(): ListingDao
 }
@@ -118,6 +120,7 @@ private fun Listing.toRow() = ListingRow(
     saleShippingCharged = sale?.shippingCharged?.toPlainString(),
     saleFees = sale?.fees?.toPlainString(),
     saleShippingPaid = sale?.shippingPaid?.toPlainString(),
+    postedOn = postedOn.joinToString("\n") { it.json },
 )
 
 /** One [line] of [ListingRow.purchases]. The id is last, so nothing in it is taken for the rest. */
@@ -146,4 +149,5 @@ private fun ListingRow.toListing() = Listing(
             shippingPaid = checkNotNull(saleShippingPaid).toBigDecimal(),
         )
     },
+    postedOn = if (postedOn.isEmpty()) emptyList() else postedOn.split("\n").map(Platform::fromJson),
 )

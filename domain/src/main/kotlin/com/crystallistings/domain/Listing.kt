@@ -20,6 +20,8 @@ data class Listing(
     val otherCost: BigDecimal? = null,
     /** What it sold for; null while it is unsold. */
     val sale: Sale? = null,
+    /** Where she says it is up for sale, in the order of [postingPlatforms]; it stays when the listing sells. */
+    val postedOn: List<Platform> = emptyList(),
 ) {
     /** What it cost her in all: its [purchases] and [otherCost]; null when she gave no cost, or not all of it is known. */
     val cost: BigDecimal? get() = totalCost(purchases, otherCost)

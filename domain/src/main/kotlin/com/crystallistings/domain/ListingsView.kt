@@ -5,7 +5,8 @@ import java.io.File
 /**
  * What the Listings screen needs to know about one listing: its [title], a [meta] line with date and
  * photo count ("Dec 20 · 6 photos"), where it is kept ([status], "On phone" or "On share") and its
- * [cover], the first photo's file (null when it has none on the phone).
+ * [cover], the first photo's file (null when it has none on the phone). A circle shows for each platform it is
+ * [postedOn]; [postedOnText] says them in words, null when there are none.
  */
 data class ListingSummary(
     val title: String,
@@ -13,7 +14,10 @@ data class ListingSummary(
     val meta: String = "",
     val status: String = "On phone",
     val cover: File? = null,
-)
+    val postedOn: List<Platform> = emptyList(),
+) {
+    val postedOnText: String? get() = postedOnText(postedOn)
+}
 
 /** What the Listings screen shows. */
 sealed interface ListingsView {

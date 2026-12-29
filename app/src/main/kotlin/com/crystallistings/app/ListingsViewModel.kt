@@ -20,6 +20,7 @@ import com.crystallistings.domain.Gallery
 import com.crystallistings.domain.Listing
 import com.crystallistings.domain.ListingForm
 import com.crystallistings.domain.Listings
+import com.crystallistings.domain.Platform
 import com.crystallistings.domain.PurchaseChoice
 import com.crystallistings.domain.Purchases
 import com.crystallistings.domain.RemoteFiles
@@ -39,6 +40,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -67,6 +69,7 @@ class ListingsViewModel(
 ) : ViewModel() {
     private val download = ShareDownload(listings)
     private val photoChanges = Mutex()
+    private val postings = Mutex()
     private val _view = MutableStateFlow<ListingsView?>(null)
     private val _sending = MutableStateFlow(emptyMap<String, Sending>())
     private val _toGallery = MutableStateFlow(emptyMap<String, ToGallery>())
@@ -256,6 +259,18 @@ class ListingsViewModel(
         if (undone) refresh()
         return undone
     }
+
+    /**
+     * Turns [platform] [on] or off among those listing [id] is posted on, in the order she taps them, and even if she
+     * leaves the listing straight away. Returns the platforms it is now posted on; null if it couldn't be saved.
+     */
+    suspend fun setPosted(id: String, platform: Platform, on: Boolean): List<Platform>? = viewModelScope.async {
+        val saved = postings.withLock {
+            orNull("save where listing $id is posted") { listings.setPosted(id, platform, on).postedOn }
+        }
+        if (saved != null) refresh()
+        saved
+    }.await()
 
     /** Runs [work] off the main thread; null, logged, if it fails. */
     private suspend fun <T> orNull(what: String, work: () -> T): T? = try {
