@@ -36,6 +36,10 @@ _Avoid_: Sold out, all sold
 A listing's photos and videos copied into a folder of their own in the phone's gallery, so other apps' photo pickers can see them. A snapshot: they don't follow later changes to the listing.
 _Avoid_: Exported photos, shared photos
 
+**Gallery folder**:
+The folder on her phone, picked once, that new gallery copies go into, each listing in a folder of its own inside it. Copies already made stay where they are when she picks another.
+_Avoid_: Save location, album, export folder
+
 **Platform**:
 A site or app she sells on, such as Depop, Facebook Marketplace or Mercari.
 _Avoid_: Marketplace (on its own), sale site, store
