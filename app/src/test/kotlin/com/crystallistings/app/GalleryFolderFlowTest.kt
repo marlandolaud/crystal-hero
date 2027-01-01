@@ -55,13 +55,12 @@ class GalleryFolderFlowTest {
 
     private val app = ApplicationProvider.getApplicationContext<CrystalApplication>()
     private val storage = sharedStorage()
-    private lateinit var phone: FakePhoneStorage
 
     @Before
     fun setUp() {
         app.secretPrefsFactory = { it.getSharedPreferences("test-secrets", Context.MODE_PRIVATE) }
         app.gallery = MediaStoreGallery(app, { app.settings.galleryFolder }, { })
-        phone = FakePhoneStorage.install()
+        FakePhoneStorage.install()
         FakeMediaStore.install()
         File(storage, "Pictures/For sale").mkdirs()
     }

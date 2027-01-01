@@ -32,13 +32,13 @@ import androidx.navigation.compose.rememberNavController
 import com.crystallistings.app.camera.CameraRoute
 import com.crystallistings.app.editor.EditorRoute
 import com.crystallistings.app.editor.writeThumbnail
+import com.crystallistings.app.gallery.GalleryFolder
 import com.crystallistings.app.money.AddPurchaseScreen
 import com.crystallistings.app.money.MoneyScreen
 import com.crystallistings.app.money.MoneyViewModel
 import com.crystallistings.app.money.PurchaseEditing
 import com.crystallistings.app.money.receiptFrom
 import com.crystallistings.app.player.PlayerRoute
-import com.crystallistings.app.gallery.GalleryFolder
 import com.crystallistings.app.settings.SettingsScreen
 import com.crystallistings.app.settings.SettingsStore
 import com.crystallistings.app.settings.SettingsViewModel

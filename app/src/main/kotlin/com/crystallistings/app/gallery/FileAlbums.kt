@@ -22,8 +22,7 @@ internal class FileAlbums(context: Context, private val directory: String) : Alb
     private fun folderOf(album: Album) = folder(album.folder)
     private fun copiesOf(album: Album) = album.names.map { File(folderOf(album), it) }
 
-    /** What [copy] is written as until every one is whole: a hidden name, which galleries pass over. */
-    private fun hidden(copy: File) = File(copy.parentFile, ".copying-${copy.name}")
+    private fun hidden(copy: File) = File(copy.parentFile, hidden(copy.name))
 
     /** A folder with something in it: here a copy could land on a picture of hers with the same name. */
     override fun taken(folder: String): Boolean = folder(folder).list().orEmpty().any { !it.startsWith(".") }

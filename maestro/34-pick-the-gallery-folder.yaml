@@ -80,7 +80,14 @@ appId: com.crystallistings.app
     timeout: 15000
 - stopApp
 - launchApp
-- tapOn: "Settings"
+# A tap while the app is still opening is lost.
+- extendedWaitUntil:
+    visible: "Quartz point"
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn:
+    text: "Settings"
+    retryTapIfNoChange: true
 - scrollUntilVisible:
     element: "Use Pictures"
     centerElement: true

@@ -23,7 +23,37 @@ internal sealed interface Place {
 }
 
 /** One listing's folder in the gallery, where it is, and the names its copies were given there. */
-internal data class Album(val place: Place, val folder: String, val names: List<String>)
+internal data class Album(val place: Place, val folder: String, val names: List<String>) {
+
+    /**
+     * This album as text for [read]: its place, the folder, then its file names, a line each (no file name has a line
+     * break). A place starts with a slash, which no folder's name has.
+     */
+    fun saved(): String {
+        val where = when (place) {
+            Place.Dcim -> emptyList()
+            Place.Pictures -> listOf(PICTURES)
+            is Place.Picked -> listOf("/${place.tree}")
+        }
+        return (where + folder + names).joinToString("\n")
+    }
+
+    companion object {
+        private const val PICTURES = "/Pictures"
+
+        /** The album [saved] as text. Up to version 0.2.0 it named no place, as every one was in DCIM. */
+        fun read(saved: String): Album {
+            val lines = saved.lines()
+            val first = lines.first()
+            if (!first.startsWith("/")) return Album(Place.Dcim, first, lines.drop(1))
+            val place = if (first == PICTURES) Place.Pictures else Place.Picked(first.drop(1))
+            return Album(place, lines[1], lines.drop(2))
+        }
+    }
+}
+
+/** What a copy called [name] is written as until every one is whole: a hidden name, which galleries pass over. */
+internal fun hidden(name: String) = ".copying-$name"
 
 internal fun mimeType(name: String) = if (isVideo(name)) "video/mp4" else "image/jpeg"
 
@@ -43,7 +73,8 @@ internal interface Albums {
 
 /**
  * The gallery: Pictures, through Android's MediaStore, or the folder she picked. Which listing has which folder, and
- * where, is kept in the app's preferences, on this phone only; copies already made stay where they are. One call at a time, so asking or removing while a copy is under way waits for it.
+ * where, is kept in the app's preferences, on this phone only; copies already made stay where they are. One call at a
+ * time, so asking or removing while a copy is under way waits for it.
  */
 class MediaStoreGallery(
     private val context: Context,
@@ -108,33 +139,14 @@ class MediaStoreGallery(
         }
     }
 
-    /**
-     * Listing [id]'s album: its place, the folder, then its file names, a line each (no file name has a line break).
-     * Up to version 0.2.0 there was no place, only the folder; a place starts with a slash, which no folder's name has.
-     */
-    private fun album(id: String): Album? {
-        val lines = kept.getString(id, null)?.lines() ?: return null
-        val first = lines.first()
-        if (!first.startsWith("/")) return Album(Place.Dcim, first, lines.drop(1))
-        val place = if (first == PICTURES) Place.Pictures else Place.Picked(first.drop(1))
-        return Album(place, lines[1], lines.drop(2))
-    }
+    private fun album(id: String): Album? = kept.getString(id, null)?.let(Album::read)
 
     private fun keep(id: String, album: Album) {
-        val place = when (val place = album.place) {
-            Place.Dcim -> emptyList()
-            Place.Pictures -> listOf(PICTURES)
-            is Place.Picked -> listOf("/${place.tree}")
-        }
-        val saved = kept.edit().putString(id, (place + album.folder + album.names).joinToString("\n")).commit()
+        val saved = kept.edit().putString(id, album.saved()).commit()
         if (!saved) throw IOException("Couldn't note the gallery folder of listing $id")
     }
 
     private fun forget(id: String) {
         kept.edit().remove(id).commit()
-    }
-
-    private companion object {
-        const val PICTURES = "/Pictures"
     }
 }

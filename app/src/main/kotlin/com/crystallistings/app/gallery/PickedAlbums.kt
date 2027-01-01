@@ -17,7 +17,8 @@ import java.util.concurrent.TimeUnit
 private const val TAG = "PickedAlbums"
 
 /** The folder on the phone that Android's folder picker gave as [tree]. */
-internal fun fileOf(tree: Uri): File = fileAt(checkNotNull(folderOnPhone(DocumentsContract.getTreeDocumentId(tree))) { "Not on the phone: $tree" })
+internal fun fileOf(tree: Uri): File =
+    fileAt(checkNotNull(folderOnPhone(DocumentsContract.getTreeDocumentId(tree))) { "Not on the phone: $tree" })
 
 /** The file or folder at [path] in the phone's own storage. */
 @Suppress("DEPRECATION")
@@ -44,9 +45,6 @@ internal class PickedAlbums(
         val between = if (path.isEmpty() || top.endsWith(":")) "" else "/"
         return DocumentsContract.buildDocumentUriUsingTree(tree, top + between + path)
     }
-
-    /** What [name] is written as until every copy is whole: a hidden name, which galleries pass over. */
-    private fun hidden(name: String) = ".copying-$name"
 
     override fun taken(folder: String): Boolean = File(picked, folder).exists()
 
@@ -114,12 +112,13 @@ internal class PickedAlbums(
 
 private const val LONGEST_SCAN_SECONDS = 15L
 
-/** Has Android add [files] to its MediaStore, in this order, and waits until they show in galleries. */
+/** Has Android add [files] to its MediaStore, in this order, and waits, though not for ever, until they show in galleries. */
 internal fun scan(context: Context, files: List<File>) {
+    val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(LONGEST_SCAN_SECONDS)
     files.forEach { file ->
         val added = CountDownLatch(1)
         MediaScannerConnection.scanFile(context, arrayOf(file.path), arrayOf(mimeType(file.name))) { _, _ -> added.countDown() }
         // The copies are whole either way; Android gets round to one it is slow over by itself.
-        if (!added.await(LONGEST_SCAN_SECONDS, TimeUnit.SECONDS)) Log.w(TAG, "$file is slow to show in the gallery")
+        if (!added.await(until - System.nanoTime(), TimeUnit.NANOSECONDS)) Log.w(TAG, "$file is slow to show in the gallery")
     }
 }
