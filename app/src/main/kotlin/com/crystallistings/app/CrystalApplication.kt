@@ -80,7 +80,7 @@ class CrystalApplication : Application(), ImageLoaderFactory, Configuration.Prov
     var remoteFiles: (SambaSettings) -> RemoteFiles = { JcifsShare().files(it) }
 
     /** The phone's gallery, where listings' copies go. Replaceable so JVM tests can use a fake. */
-    var gallery: Gallery = MediaStoreGallery(this)
+    var gallery: Gallery = MediaStoreGallery(this, pickedFolder = { settings.galleryFolder })
 
     /** The files on the share, with the Samba settings as they are now; null if the share isn't set up yet. */
     fun shareFiles(): RemoteFiles? {

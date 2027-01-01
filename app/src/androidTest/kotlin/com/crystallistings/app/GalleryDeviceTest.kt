@@ -115,7 +115,7 @@ class GalleryDeviceTest {
         val copies = galleryCopies(app)
         val album = "${LocalDate.now()} Clear quartz from Arkansas"
         assertEquals(listOf(album, album), copies.map { it.album })
-        assertEquals(listOf("DCIM/$album/", "DCIM/$album/"), copies.map { it.folder })
+        assertEquals(listOf("Pictures/$album/", "Pictures/$album/"), copies.map { it.folder })
         assertEquals(listOf("01.jpg" to "image/jpeg", "02.mp4" to "video/mp4"), copies.map { it.name to it.type })
         assertArrayEquals(photoBytes, copies[0].bytes)
         assertArrayEquals(videoBytes, copies[1].bytes)

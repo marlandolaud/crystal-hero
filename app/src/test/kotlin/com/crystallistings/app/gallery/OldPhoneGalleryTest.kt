@@ -23,30 +23,30 @@ class OldPhoneGalleryTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private lateinit var store: FakeMediaStore
     private val gallery = MediaStoreGallery(context)
-    private val dcim get() = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM)
+    private val pictures get() = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
     private val own = File(context.filesDir, "own").apply { mkdirs() }
     private val files by lazy { listOf(file("03.jpg", 3, 3), file("01.mp4", 1)) }
 
     @Before
     fun setUp() {
         store = FakeMediaStore.install()
-        dcim.deleteRecursively()
+        pictures.deleteRecursively()
     }
 
     private fun file(name: String, vararg bytes: Byte) = File(own, name).apply { writeBytes(bytes) }
 
     /** Every file on shared storage, hidden ones too. */
-    private fun paths() = dcim.walk().filter { it.isFile }.map { it.relativeTo(dcim).path }.sorted().toList()
+    private fun paths() = pictures.walk().filter { it.isFile }.map { it.relativeTo(pictures).path }.sorted().toList()
 
     @Test
     fun theFilesAreCopiedUnchangedInHerOrderAndTheGalleryIsTold() {
         gallery.copy("a1b2", "Quartz", files)
 
         assertEquals(listOf("Quartz/01.jpg", "Quartz/02.mp4"), paths())
-        assertEquals(listOf<Byte>(3, 3), File(dcim, "Quartz/01.jpg").readBytes().toList())
-        assertEquals(listOf<Byte>(1), File(dcim, "Quartz/02.mp4").readBytes().toList())
+        assertEquals(listOf<Byte>(3, 3), File(pictures, "Quartz/01.jpg").readBytes().toList())
+        assertEquals(listOf<Byte>(1), File(pictures, "Quartz/02.mp4").readBytes().toList())
         // Newest first, so photo 1 leads there too.
-        assertEquals(paths().map { File(dcim, it).path }, store.told())
+        assertEquals(paths().map { File(pictures, it).path }, store.told())
         assertTrue(gallery.has("a1b2"))
     }
 
@@ -54,28 +54,28 @@ class OldPhoneGalleryTest {
     fun theFirstPhotoIsTheNewest() {
         gallery.copy("a1b2", "Quartz", files)
 
-        assertTrue(File(dcim, "Quartz/01.jpg").lastModified() > File(dcim, "Quartz/02.mp4").lastModified())
+        assertTrue(File(pictures, "Quartz/01.jpg").lastModified() > File(pictures, "Quartz/02.mp4").lastModified())
     }
 
     @Test
     fun removingDeletesOnlyTheCopiesAndTheFolderOnceEmpty() {
         gallery.copy("a1b2", "Quartz", files)
         gallery.copy("c3d4", "Amethyst", files)
-        File(dcim, "Quartz/hers.jpg").writeBytes(byteArrayOf(7))
+        File(pictures, "Quartz/hers.jpg").writeBytes(byteArrayOf(7))
 
         gallery.remove("a1b2")
         gallery.remove("c3d4")
 
         assertEquals(listOf("Quartz/hers.jpg"), paths())
         assertFalse(gallery.has("a1b2"))
-        assertFalse(File(dcim, "Amethyst").exists())
+        assertFalse(File(pictures, "Amethyst").exists())
         assertEquals(emptyList<String>(), store.told())
     }
 
     @Test
     fun aFolderAlreadyThereWithPicturesInItIsLeftAlone() {
-        File(dcim, "Quartz").mkdirs()
-        File(dcim, "Quartz/01.jpg").writeBytes(byteArrayOf(7))
+        File(pictures, "Quartz").mkdirs()
+        File(pictures, "Quartz/01.jpg").writeBytes(byteArrayOf(7))
 
         gallery.copy("a1b2", "Quartz", files)
 
@@ -95,8 +95,8 @@ class OldPhoneGalleryTest {
     fun aCopyThatCantBeDeletedSaysSo() {
         gallery.copy("a1b2", "Quartz", files)
         // A folder with something in it, in the copy's place, can't be deleted as a file can.
-        File(dcim, "Quartz/01.jpg").delete()
-        File(dcim, "Quartz/01.jpg/inside").mkdirs()
+        File(pictures, "Quartz/01.jpg").delete()
+        File(pictures, "Quartz/01.jpg/inside").mkdirs()
 
         assertThrows(IOException::class.java) { gallery.remove("a1b2") }
         assertTrue(gallery.has("a1b2"))
@@ -105,11 +105,11 @@ class OldPhoneGalleryTest {
     @Test
     fun hiddenFilesLeftWhenTheAppWasKilledPartwayGoToo() {
         gallery.copy("a1b2", "Quartz", files)
-        File(dcim, "Quartz/.copying-02.mp4").writeBytes(byteArrayOf(1))
+        File(pictures, "Quartz/.copying-02.mp4").writeBytes(byteArrayOf(1))
 
         gallery.remove("a1b2")
 
         assertEquals(emptyList<String>(), paths())
-        assertFalse(File(dcim, "Quartz").exists())
+        assertFalse(File(pictures, "Quartz").exists())
     }
 }

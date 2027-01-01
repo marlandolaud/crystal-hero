@@ -38,6 +38,7 @@ import com.crystallistings.app.money.MoneyViewModel
 import com.crystallistings.app.money.PurchaseEditing
 import com.crystallistings.app.money.receiptFrom
 import com.crystallistings.app.player.PlayerRoute
+import com.crystallistings.app.gallery.GalleryFolder
 import com.crystallistings.app.settings.SettingsScreen
 import com.crystallistings.app.settings.SettingsStore
 import com.crystallistings.app.settings.SettingsViewModel
@@ -92,8 +93,12 @@ private const val NEW_PURCHASE = "newPurchase"
 
 private const val STILL_IN_GALLERY = "Couldn't remove the images from the gallery. Try again."
 
-/** Whether the app may add to the gallery now. From Android 10 on it always may; before, only once she allows it. */
+/**
+ * Whether the app may add to the gallery now. From Android 10 on it always may; before, only once she allows it, or in
+ * a folder she has picked, which is allowing it there.
+ */
 private fun mayWriteToGallery(context: Context): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
+    (context.applicationContext as CrystalApplication).settings.galleryFolder != null ||
     ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
 
 /** The app's screens and how she moves between them. */
@@ -124,6 +129,7 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                         app.shareFiles()?.let { ShareRebuild(app.listings, app.purchases).rebuild(it, ::writeThumbnail, progress) }
                     },
                     onRebuilt = viewModel::reload,
+                    folder = GalleryFolder(app, app.settings),
                 )
             }
             SettingsRoute(settings, onBack = { nav.popBackStack() })
@@ -223,7 +229,10 @@ fun CrystalApp(viewModel: ListingsViewModel) {
                     val ended = toGallery[id] as? ToGallery.Finished ?: return@withContext
                     lookAtFiles()
                     viewModel.toldOfCopy(id)
-                    val said = if (ended.copied) "Copied to the gallery" else "Couldn't copy the images to the gallery. Try again."
+                    val said = when {
+                        ended.copied -> "Copied to the gallery"
+                        else -> ended.why ?: "Couldn't copy the images to the gallery. Try again."
+                    }
                     scope.launch { snackbar.showSnackbar(said) }
                 }
             }
@@ -798,6 +807,8 @@ private fun SettingsRoute(viewModel: SettingsViewModel, onBack: () -> Unit) {
     val status by viewModel.status.collectAsState()
     val rebuild by viewModel.rebuild.collectAsState()
     val salesTaxRate by viewModel.salesTaxRate.collectAsState()
+    val galleryFolder by viewModel.galleryFolder.collectAsState()
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree(), viewModel::pickGalleryFolder)
     SettingsScreen(
         samba = samba,
         removeAfterUpload = removeAfterUpload,
@@ -812,5 +823,8 @@ private fun SettingsRoute(viewModel: SettingsViewModel, onBack: () -> Unit) {
         onRebuild = viewModel::rebuildFromShare,
         salesTaxRate = salesTaxRate,
         onSalesTaxRateChange = viewModel::changeSalesTaxRate,
+        galleryFolder = galleryFolder,
+        onPickGalleryFolder = { pickFolder.launch(galleryFolder?.document) },
+        onUsePictures = viewModel::usePictures,
     )
 }

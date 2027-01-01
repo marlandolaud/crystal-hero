@@ -11,23 +11,22 @@ import java.io.IOException
 import java.nio.file.Files
 
 /**
- * Albums on Android 8 and 9: files the app writes to shared storage itself, once she allows it, and then tells
- * MediaStore about.
+ * Albums in [directory] (e.g. Pictures) on Android 8 and 9: files the app writes to shared storage itself, once she
+ * allows it, and then tells MediaStore about.
  */
 @Suppress("DEPRECATION")
-internal class FileAlbums(context: Context) : Albums {
+internal class FileAlbums(context: Context, private val directory: String) : Albums {
     private val resolver = context.contentResolver
-    private val dcim get() = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM)
 
-    private fun folderOf(album: Album) = File(dcim, album.folder)
+    private fun folder(name: String) = File(Environment.getExternalStoragePublicDirectory(directory), name)
+    private fun folderOf(album: Album) = folder(album.folder)
     private fun copiesOf(album: Album) = album.names.map { File(folderOf(album), it) }
 
     /** What [copy] is written as until every one is whole: a hidden name, which galleries pass over. */
     private fun hidden(copy: File) = File(copy.parentFile, ".copying-${copy.name}")
 
-    /** Any folder with something in it: here a copy could land on a picture of hers with the same name. */
-    override fun inUse(): List<String> =
-        dcim.listFiles().orEmpty().filter { folder -> folder.list().orEmpty().any { !it.startsWith(".") } }.map { it.name }
+    /** A folder with something in it: here a copy could land on a picture of hers with the same name. */
+    override fun taken(folder: String): Boolean = folder(folder).list().orEmpty().any { !it.startsWith(".") }
 
     override fun has(album: Album): Boolean = copiesOf(album).any { it.exists() }
 

@@ -1,7 +1,9 @@
 package com.crystallistings.app.settings
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.crystallistings.app.gallery.GalleryFolder
 import com.crystallistings.domain.ConnectionResult
 import com.crystallistings.domain.RebuildResult
 import com.crystallistings.domain.SambaSettings
@@ -35,6 +37,12 @@ sealed interface RebuildStatus {
     data class Finished(val message: String, val failed: Boolean) : RebuildStatus
 }
 
+/**
+ * The gallery folder as Settings shows it: its [label], whether she [picked] it, its [document] for the folder picker
+ * to open at, and why the last one she picked was [refused], if it was.
+ */
+data class GalleryFolderStatus(val label: String, val picked: Boolean, val document: Uri, val refused: String? = null)
+
 /** The Settings screen: saves each change as she makes it, and tries the share (off the main thread) on request. */
 class SettingsViewModel(
     private val store: SettingsStore,
@@ -47,6 +55,8 @@ class SettingsViewModel(
     private val rebuildFromShare: (onProgress: (done: Int, total: Int) -> Unit) -> RebuildResult? = { null },
     /** Hears that Rebuild from share has finished, so the listings can be shown again. */
     private val onRebuilt: () -> Unit = {},
+    /** Where new gallery copies go; none, and there is no Gallery folder to show. */
+    private val folder: GalleryFolder? = null,
 ) : ViewModel() {
     private val _samba = MutableStateFlow(store.samba)
     val samba: StateFlow<SambaSettings> = _samba
@@ -61,6 +71,14 @@ class SettingsViewModel(
 
     /** Her sales tax rate as typed, whether or not it is one that can be kept; blank for none. */
     val salesTaxRate: StateFlow<String> = _salesTaxRate
+
+    private val _galleryFolder = MutableStateFlow(folderStatus())
+
+    /** The gallery folder, and why the last one she picked was refused. */
+    val galleryFolder: StateFlow<GalleryFolderStatus?> = _galleryFolder
+
+    private fun folderStatus(refused: String? = null) =
+        folder?.let { GalleryFolderStatus(it.label, it.picked, it.document, refused) }
 
     /** Null until she tests, and again once she changes a setting. */
     private val _status = MutableStateFlow<ConnectionStatus?>(null)
@@ -92,6 +110,17 @@ class SettingsViewModel(
         _salesTaxRate.value = typed
         val rate = parseSalesTaxRate(typed)
         if (rate != null || typed.isBlank()) store.salesTaxRate = rate
+    }
+
+    /** Puts new gallery copies in the folder she picked, [tree], unless it can't be used; null if she picked none. */
+    fun pickGalleryFolder(tree: Uri?) {
+        if (tree != null) _galleryFolder.value = folderStatus(refused = folder?.pick(tree))
+    }
+
+    /** Puts new gallery copies in Pictures again. */
+    fun usePictures() {
+        folder?.usePictures()
+        _galleryFolder.value = folderStatus()
     }
 
     fun testConnection() {

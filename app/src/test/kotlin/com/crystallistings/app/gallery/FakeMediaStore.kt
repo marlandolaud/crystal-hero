@@ -57,10 +57,16 @@ class FakeMediaStore : ContentProvider() {
             }.toList()
         }
 
-    /** Another app's image, put in [folder] (DCIM/…/). */
-    fun addForeign(folder: String, name: String) {
+    /** Another app's image, put in [folder] (Pictures/…/). */
+    fun addForeign(folder: String, name: String) = add(folder, name, "com.other")
+
+    /** A copy the app made earlier, in [folder] (DCIM/…/). */
+    fun addOwn(folder: String, name: String) = add(folder, name, context!!.packageName)
+
+    private fun add(folder: String, name: String, owner: String) {
         db.insertOrThrow("files", null, ContentValues().apply {
-            put("relative_path", folder); put("_display_name", name); put("mime_type", "image/jpeg"); put("owner_package_name", "com.other")
+            put("relative_path", folder); put("_display_name", name); put("mime_type", "image/jpeg"); put("owner_package_name", owner)
+            put("_data", File(storage, folder + name).path)
         })
         File(storage, folder + name).apply { parentFile!!.mkdirs() }.writeBytes(byteArrayOf(7))
     }

@@ -42,9 +42,9 @@ class MediaStoreGalleryTest {
 
         assertEquals(
             listOf(
-                Triple("DCIM/2026-12-27 Quartz/01.jpg", "image/jpeg", listOf<Byte>(3, 3)),
-                Triple("DCIM/2026-12-27 Quartz/02.mp4", "video/mp4", listOf<Byte>(1)),
-                Triple("DCIM/2026-12-27 Quartz/03.jpg", "image/jpeg", listOf<Byte>(2, 2, 2)),
+                Triple("Pictures/2026-12-27 Quartz/01.jpg", "image/jpeg", listOf<Byte>(3, 3)),
+                Triple("Pictures/2026-12-27 Quartz/02.mp4", "video/mp4", listOf<Byte>(1)),
+                Triple("Pictures/2026-12-27 Quartz/03.jpg", "image/jpeg", listOf<Byte>(2, 2, 2)),
             ),
             store.shown().map { Triple(it.path, it.type, it.bytes) },
         )
@@ -91,11 +91,11 @@ class MediaStoreGalleryTest {
     fun removingDeletesThisListingsCopiesAndNothingElse() {
         gallery.copy("a1b2", "Quartz", files)
         gallery.copy("c3d4", "Amethyst", files.take(1))
-        store.addForeign("DCIM/Quartz/", "hers.jpg")
+        store.addForeign("Pictures/Quartz/", "hers.jpg")
 
         gallery.remove("a1b2")
 
-        assertEquals(listOf("DCIM/Amethyst/01.jpg", "DCIM/Quartz/hers.jpg"), paths())
+        assertEquals(listOf("Pictures/Amethyst/01.jpg", "Pictures/Quartz/hers.jpg"), paths())
         assertFalse(gallery.has("a1b2"))
         assertTrue(gallery.has("c3d4"))
         assertTrue(files.all { it.isFile })
@@ -103,7 +103,7 @@ class MediaStoreGalleryTest {
 
     @Test
     fun removingFromAListingWithNoCopiesDoesNothing() {
-        store.addForeign("DCIM/Quartz/", "hers.jpg")
+        store.addForeign("Pictures/Quartz/", "hers.jpg")
 
         gallery.remove("a1b2")
 
@@ -116,7 +116,7 @@ class MediaStoreGalleryTest {
 
         gallery.remove("a1b2")
 
-        assertFalse(File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM), "Quartz").exists())
+        assertFalse(File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Quartz").exists())
     }
 
     @Test
@@ -127,7 +127,7 @@ class MediaStoreGalleryTest {
         assertFalse(gallery.has("a1b2"))
         gallery.copy("a1b2", "Quartz", files)
 
-        assertEquals("DCIM/Quartz/01.jpg", paths().first())
+        assertEquals("Pictures/Quartz/01.jpg", paths().first())
     }
 
     @Test
@@ -146,9 +146,9 @@ class MediaStoreGalleryTest {
         gallery.copy("a1b2", "Quartz", files.take(1))
         gallery.copy("c3d4", "Quartz", files.take(1))
 
-        assertEquals(listOf("DCIM/Quartz (2)/01.jpg", "DCIM/Quartz/01.jpg"), paths())
+        assertEquals(listOf("Pictures/Quartz (2)/01.jpg", "Pictures/Quartz/01.jpg"), paths())
         gallery.remove("a1b2")
-        assertEquals(listOf("DCIM/Quartz (2)/01.jpg"), paths())
+        assertEquals(listOf("Pictures/Quartz (2)/01.jpg"), paths())
     }
 
     @Test
@@ -158,7 +158,7 @@ class MediaStoreGalleryTest {
 
         gallery.copy("c3d4", "Quartz", files.take(1))
 
-        assertEquals(listOf("DCIM/Quartz/01.jpg"), paths())
+        assertEquals(listOf("Pictures/Quartz/01.jpg"), paths())
     }
 
     @Test
@@ -226,7 +226,7 @@ class MediaStoreGalleryTest {
         gallery.copy("a1b2", "Clear quartz", files)
 
         assertEquals(paths(), store.everything().map { it.path })
-        assertEquals("DCIM/Clear quartz/01.jpg", paths().first())
+        assertEquals("Pictures/Clear quartz/01.jpg", paths().first())
     }
 
     @Test

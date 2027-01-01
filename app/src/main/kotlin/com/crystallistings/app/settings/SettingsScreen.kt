@@ -2,6 +2,7 @@ package com.crystallistings.app.settings
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,8 +56,8 @@ private val ProblemRed = Color(0xFFB3261E)
 
 /**
  * Settings: the Samba share ([samba], changed with [onSambaChange]) with Test connection and what it found
- * ([status]), the two storage switches, and her [salesTaxRate] as typed. Every change is handed straight back, to be
- * saved.
+ * ([status]), the two storage switches, the [galleryFolder] ([onPickGalleryFolder] opens Android's folder picker), and
+ * her [salesTaxRate] as typed. Every change is handed straight back, to be saved.
  */
 @Composable
 fun SettingsScreen(
@@ -72,6 +74,9 @@ fun SettingsScreen(
     onRebuild: () -> Unit = {},
     salesTaxRate: String = "",
     onSalesTaxRateChange: (String) -> Unit = {},
+    galleryFolder: GalleryFolderStatus? = null,
+    onPickGalleryFolder: () -> Unit = {},
+    onUsePictures: () -> Unit = {},
 ) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(
@@ -122,6 +127,10 @@ fun SettingsScreen(
                         homeWifiOnly,
                         onHomeWifiOnlyChange,
                     )
+                    galleryFolder?.let {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        GalleryFolderRow(it, onPickGalleryFolder, onUsePictures)
+                    }
                 }
                 Section("Bulk purchases") {
                     SettingField(
@@ -253,6 +262,25 @@ private fun Section(title: String, spacing: Dp = 12.dp, content: @Composable Col
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(spacing), content = content)
         }
+    }
+}
+
+/** The gallery folder's name, which opens the folder picker when tapped; then what to know about it. */
+@Composable
+private fun GalleryFolderRow(folder: GalleryFolderStatus, onPick: () -> Unit, onUsePictures: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onPick).padding(top = 12.dp, bottom = 4.dp)) {
+        Text("Gallery folder", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(folder.label, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
+    }
+    folder.refused?.let { Text(it, fontSize = 13.sp, color = ProblemRed, lineHeight = 18.sp) }
+    Text(
+        "If Google Photos backs up all device folders, it will include this one.",
+        fontSize = 13.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        lineHeight = 18.sp,
+    )
+    if (folder.picked) {
+        TextButton(onClick = onUsePictures) { Text("Use Pictures", fontWeight = FontWeight.SemiBold) }
     }
 }
 

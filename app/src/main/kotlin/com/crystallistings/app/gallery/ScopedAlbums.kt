@@ -15,18 +15,29 @@ import java.io.IOException
 
 /**
  * Albums on Android 10 and later, where an app may add to the gallery, and delete what it added, without permission.
- * They go in DCIM, the one place every such version takes photos and videos alike.
+ * Photos go in the shared folder [photosIn] (e.g. Pictures) and videos in [videosIn], usually the same one.
  */
 @RequiresApi(Build.VERSION_CODES.Q)
-internal class ScopedAlbums(private val context: Context) : Albums {
+internal class ScopedAlbums(
+    private val context: Context,
+    private val photosIn: String,
+    private val videosIn: String,
+) : Albums {
     private val resolver = context.contentResolver
     private val everything = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
 
-    // The app's own files in the album's folder: anything else in there isn't ours to touch.
-    private val ours = "${MediaColumns.RELATIVE_PATH}=? AND ${MediaColumns.OWNER_PACKAGE_NAME}=?"
-    private fun oursIn(album: Album) = arrayOf(pathOf(album), context.packageName)
+    // The app's own files in the album's folders: anything else in there isn't ours to touch.
+    private val ours = "${MediaColumns.RELATIVE_PATH} IN (?,?) AND ${MediaColumns.OWNER_PACKAGE_NAME}=?"
+    private fun oursIn(album: Album) = arrayOf(pathIn(photosIn, album), pathIn(videosIn, album), context.packageName)
 
-    private fun pathOf(album: Album) = "${Environment.DIRECTORY_DCIM}/${album.folder}/"
+    private fun pathIn(directory: String, album: Album) = "$directory/${album.folder}/"
+
+    @Suppress("DEPRECATION")
+    private fun foldersCalled(name: String) =
+        setOf(photosIn, videosIn).map { File(Environment.getExternalStoragePublicDirectory(it), name) }
+
+    /** MediaStore would let copies in among what is there already, hers or another app's. */
+    override fun taken(folder: String): Boolean = foldersCalled(folder).any { it.exists() }
 
     /** Files still being written, or in the trash, aren't counted: MediaStore leaves them out by itself. */
     override fun has(album: Album): Boolean =
@@ -55,7 +66,7 @@ internal class ScopedAlbums(private val context: Context) : Albums {
             added.forEach(::show)
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             added.forEach { runCatching { resolver.delete(it, null, null) } }
-            deleteFolderIfEmpty(album)
+            deleteFoldersIfEmpty(album)
             throw e
         }
     }
@@ -71,7 +82,7 @@ internal class ScopedAlbums(private val context: Context) : Albums {
         val values = ContentValues().apply {
             put(MediaColumns.DISPLAY_NAME, name)
             put(MediaColumns.MIME_TYPE, mimeType(name))
-            put(MediaColumns.RELATIVE_PATH, pathOf(album))
+            put(MediaColumns.RELATIVE_PATH, pathIn(if (video) videosIn else photosIn, album))
             put(MediaColumns.IS_PENDING, 1)
         }
         return resolver.insert(collection, values) ?: throw IOException("Couldn't add $name to the gallery")
@@ -85,12 +96,11 @@ internal class ScopedAlbums(private val context: Context) : Albums {
     override fun delete(album: Album) {
         resolver.delete(everything, ours, oursIn(album))
         halfWritten(album).forEach { resolver.delete(it, null, null) }
-        deleteFolderIfEmpty(album)
+        deleteFoldersIfEmpty(album)
     }
 
-    @Suppress("DEPRECATION")
-    private fun deleteFolderIfEmpty(album: Album) {
+    private fun deleteFoldersIfEmpty(album: Album) {
         // Only tidying: a folder with anything in it stays, and an empty one that can't go shows nowhere.
-        File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM), album.folder).delete()
+        foldersCalled(album.folder).forEach { it.delete() }
     }
 }

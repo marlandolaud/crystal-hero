@@ -10,6 +10,6 @@ sealed interface ToGallery {
     /** They couldn't be brought back, and [why]; nothing was copied. */
     data class NotDownloaded(val why: String) : ToGallery
 
-    /** It is over, [copied] or not, and she hasn't been told yet. */
-    data class Finished(val copied: Boolean) : ToGallery
+    /** It is over, [copied] or not, and she hasn't been told yet; [why] not, if there is something she can do about it. */
+    data class Finished(val copied: Boolean, val why: String? = null) : ToGallery
 }

@@ -1,0 +1,90 @@
+# The gallery folder is Pictures until she picks another in Android's folder picker, where she can make one. The pick
+# is kept after the app is closed and opened again; a listing's photo is copied into it and removed. Use Pictures goes
+# back.
+appId: com.crystallistings.app
+---
+- launchApp:
+    clearState: true
+    permissions:
+      camera: allow
+# Slow emulators sometimes show a system "isn't responding" dialog for another app
+# (often the launcher) over ours. Close it if it's there; it isn't part of this app.
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Close app"
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "If Google Photos backs up all device folders, it will include this one."
+    centerElement: true
+- assertVisible: "Pictures"
+- assertNotVisible: "Use Pictures"
+- tapOn: "Gallery folder"
+- extendedWaitUntil:
+    visible: "Use this folder"
+    timeout: 15000
+- waitForAnimationToEnd
+# An earlier run leaves the folder behind.
+- runFlow:
+    when:
+      notVisible: "Crystal shop"
+    commands:
+      - tapOn: "New folder"
+      - inputText: "Crystal shop"
+      - tapOn: "OK"
+- runFlow:
+    when:
+      notVisible: "Files in Crystal shop"
+    commands:
+      - tapOn: "Crystal shop"
+- extendedWaitUntil:
+    visible: "Files in Crystal shop"
+    timeout: 15000
+- tapOn: "Use this folder"
+- tapOn: "Allow"
+- extendedWaitUntil:
+    visible: "Pictures/Crystal shop"
+    timeout: 15000
+# Closed and opened again: still there.
+- stopApp
+- launchApp
+- tapOn: "New listing"
+- tapOn: "Title"
+- inputText: "Quartz point"
+- tapOn: "Description"
+- inputText: "Clear quartz from Arkansas"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Take photos to copy them to the gallery"
+- tapOn: "Take photos"
+- tapOn: "Take photo"
+- extendedWaitUntil:
+    visible: "Keep as is"
+    timeout: 15000
+- tapOn: "Keep as is"
+- extendedWaitUntil:
+    visible: "Saving to this listing · 1 photo"
+    timeout: 15000
+- tapOn: "Done"
+- assertVisible: "Photo 1"
+- scrollUntilVisible:
+    element: "Copy images to gallery"
+- tapOn: "Copy images to gallery"
+- extendedWaitUntil:
+    visible: "Remove images from gallery"
+    timeout: 15000
+- tapOn: "Remove images from gallery"
+- extendedWaitUntil:
+    visible: "Copy images to gallery"
+    timeout: 15000
+- stopApp
+- launchApp
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Use Pictures"
+    centerElement: true
+- assertVisible: "Pictures/Crystal shop"
+- tapOn: "Use Pictures"
+- assertNotVisible: "Pictures/Crystal shop"
+- assertVisible: "Pictures"

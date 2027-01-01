@@ -17,6 +17,7 @@ import com.crystallistings.app.editor.writeThumbnail
 import com.crystallistings.domain.CropEdit
 import com.crystallistings.domain.editorTitle
 import com.crystallistings.domain.Gallery
+import com.crystallistings.domain.GalleryFolderUnusable
 import com.crystallistings.domain.Listing
 import com.crystallistings.domain.ListingForm
 import com.crystallistings.domain.Listings
@@ -196,10 +197,16 @@ class ListingsViewModel(
                 }
                 now(ToGallery.Copying)
             }
+            var why: String? = null
             val copied = orNull("copy listing $id to the gallery") {
-                checkNotNull(gallery) { "No gallery" }.copy(id, listings.galleryFolder(id), listings.photoFiles(id))
+                try {
+                    checkNotNull(gallery) { "No gallery" }.copy(id, listings.galleryFolder(id), listings.photoFiles(id))
+                } catch (e: GalleryFolderUnusable) {
+                    why = e.message
+                    throw e
+                }
             } != null
-            now(ToGallery.Finished(copied))
+            now(ToGallery.Finished(copied, why))
         }
     }
 

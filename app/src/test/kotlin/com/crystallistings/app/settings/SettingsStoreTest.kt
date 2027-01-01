@@ -122,4 +122,15 @@ class SettingsStoreTest {
 
         assertEquals(BigDecimal("8.25"), unopened.salesTaxRate)
     }
+
+    @Test
+    fun theGalleryFolderIsReadBackLaterAndCanBeForgotten() {
+        assertNull(store().galleryFolder)
+
+        store().galleryFolder = "content://storage/tree/primary%3APictures"
+        assertEquals("content://storage/tree/primary%3APictures", store().galleryFolder)
+
+        store().galleryFolder = null
+        assertNull(store().galleryFolder)
+    }
 }
