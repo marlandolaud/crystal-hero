@@ -117,7 +117,7 @@ class MarkSoldFlowTest {
         chip("Facebook Marketplace").performScrollTo().performClick()
         compose.onNodeWithText("Save").performClick()
 
-        waitFor("Sold Dec 20 on Facebook Marketplace").assertIsDisplayed()
+        waitFor("Sold Dec 20, 2026 on Facebook Marketplace").assertIsDisplayed()
         waitFor("Net payout $26.40 · Profit $18.40").assertIsDisplayed()
         waitFor("Sold").assertIsDisplayed()
         assertTrue(listingJson(), listingJson().contains("\"platform\": \"facebook\""))
@@ -195,7 +195,7 @@ class MarkSoldFlowTest {
         chip("Etsy").performScrollTo().performClick()
         compose.onNodeWithText("Save").performClick()
 
-        waitFor("Sold Dec 20 on Etsy").assertIsDisplayed()
+        waitFor("Sold Dec 20, 2026 on Etsy").assertIsDisplayed()
         assertEquals(Platform.Etsy, app.listings.get(id)?.sale?.platform)
     }
 

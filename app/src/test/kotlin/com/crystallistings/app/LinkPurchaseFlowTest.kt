@@ -269,7 +269,7 @@ class LinkPurchaseFlowTest {
         save()
 
         newListing("Quartz pendant")
-        pick("Quartz points, 1 pc · Alibaba · Nov 28 (1 left)")
+        pick("Quartz points, 1 pc · Alibaba · Nov 28, 2026 (1 left)")
 
         waitForTotal("$240.00")
     }

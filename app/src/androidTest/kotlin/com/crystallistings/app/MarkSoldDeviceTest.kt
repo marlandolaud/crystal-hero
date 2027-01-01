@@ -72,14 +72,14 @@ class MarkSoldDeviceTest {
         compose.onNodeWithText("Profit $13.00").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Save").performClick()
 
-        waitFor("Sold Dec 20 on Depop")
+        waitFor("Sold Dec 20, 2026 on Depop")
         compose.onNodeWithText("Net payout $21.00 · Profit $13.00").performScrollTo().assertIsDisplayed()
 
         tap("Edit sale")
         waitFor("Sale price")
         compose.onNode(hasText("Etsy") and isSelectable()).performScrollTo().performClick()
         compose.onNodeWithText("Save").performClick()
-        waitFor("Sold Dec 20 on Etsy")
+        waitFor("Sold Dec 20, 2026 on Etsy")
 
         tap("Edit sale")
         tap("Undo sale")
